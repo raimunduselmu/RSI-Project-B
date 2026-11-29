@@ -1,6 +1,7 @@
 
 // ============================================================
-// FSD-2.27 — ROUTES JADWAL IBADAH
+// FSD-2.27: Jadwal Ibadah dan Tata Ibadah
+// FSD-2.28: Penugasan dan Rolling Petugas
 // SRS: FR-025, FR-028
 // BR: BR-66, BR-67
 // ============================================================
@@ -25,6 +26,8 @@ import {
   updateLiturgyScheduleSchema,
   updateWorshipOrderSchema,
 } from './liturgy.schema.js';
+
+import { liturgyAssignmentsRoutes } from './liturgy-assignments.routes.js';
 
 export const liturgyRoutes = Router();
 
@@ -57,7 +60,7 @@ liturgyRoutes.get(
 );
 
 // ============================================================
-// FSD-2.27: MANAGEMENT
+// FSD-2.27: CREATE & UPDATE
 // ============================================================
 
 liturgyRoutes.post(
@@ -87,7 +90,7 @@ liturgyRoutes.post(
 );
 
 // ============================================================
-// FSD-2.27 BR-67: WORSHIP ORDER REVISION
+// FSD-2.27: WORSHIP ORDER
 // ============================================================
 
 liturgyRoutes.patch(
@@ -96,4 +99,13 @@ liturgyRoutes.patch(
   validate(idParam, 'params'),
   validate(updateWorshipOrderSchema),
   c.patchLiturgySchedulesByIdWorshipOrder,
+);
+
+// ============================================================
+// FSD-2.28: PENUGASAN DAN ROLLING
+// ============================================================
+
+liturgyRoutes.use(
+  '/',
+  liturgyAssignmentsRoutes,
 );
