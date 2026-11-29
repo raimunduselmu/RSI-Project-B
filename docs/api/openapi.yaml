@@ -1499,7 +1499,67 @@ paths:
           description: ERR-DATA-04 — Periode telah diarsipkan
         '422':
           description: ERR-VAL-01 atau ERR-VAL-08
-/liturgy-schedules:
+  /public/donor-transparency:
+    get:
+      tags: [Publik]
+      summary: Dashboard transparansi donatur (FSD-2.18)
+      description: |
+        Mengembalikan ringkasan aset donasi/hibah, daftar aset terpaginasikan,
+        serta ringkasan keuangan per periode.
+
+        Nama donatur hanya ditampilkan apabila consent_public = true.
+        Selain itu, identitas ditampilkan sebagai Anonim.
+
+        Filter donor_name berlaku pada daftar dan ringkasan aset.
+        Ringkasan keuangan tidak difilter berdasarkan nama donatur.
+
+        total_cash_expenses merupakan agregat kas keluar yang disetujui
+        per periode, bukan pelacakan penggunaan donasi tertentu.
+      parameters:
+        - name: donor_name
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 150
+
+        - name: year
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1000
+            maximum: 9999
+            example: 2026
+
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+
+      responses:
+        '200':
+          description: |
+            {
+              status: success,
+              data: {
+                summary,
+                assets: [...],
+                financial_summary: [...]
+              },
+              meta: {
+                current_page,
+                per_page,
+                total,
+                last_page
+              }
+            }
+
+        '404':
+          description: ERR-DATA-01 — Data tidak ditemukan
+
+        '422':
+          description: ERR-VAL-01 — Filter tidak valid
+  /liturgy-schedules:
     get:
       tags: [Liturgi]
       summary: Daftar jadwal ibadah (FSD-2.27)
