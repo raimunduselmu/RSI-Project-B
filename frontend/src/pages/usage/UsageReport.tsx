@@ -1,37 +1,125 @@
 
-// SCR-11 Lapor Pemakaian Internal (FSD-2.13) — Template D
+// SCR-11 Lapor Pemakaian Internal (FSD-2.13) — Integrasi Backend
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { FormGrid, FormPage, FormSection } from '@/components/templates';
-import { Input, Select } from '@/components/ui';
+import { Alert, Input, Select } from '@/components/ui';
+import { api } from '@/lib/api';
+
+interface Room {
+  room_id: number;
+  room_name: string;
+  capacity: number | null;
+  description: string | null;
+  is_active: boolean;
+}
+
+interface AssetOption {
+  asset_id: string;
+  asset_code: string;
+  asset_name: string;
+  status: string;
+}
+
+interface UsageReportForm {
+  responsibleName: string;
+  phone: string;
+  division: string;
+  activityName: string;
+  room: string;
+  assets: string[];
+  startTime: string;
+  endTime: string;
+}
+
+const INITIAL_FORM: UsageReportForm = {
+  responsibleName: '',
+  phone: '',
+  division: '',
+  activityName: '',
+  room: '',
+  assets: [],
+  startTime: '',
+  endTime: '',
+};
+
+function getErrorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+
+  if (typeof error === 'object' && error !== null && 'message' in error) {
+    return String(error.message);
+  }
+
+  return 'Terjadi kesalahan saat menghubungi server.';
+}
 
 export default function UsageReport() {
   const nav = useNavigate();
 
-  const [form, setForm] = useState({
-    responsibleName: '',
-    phone: '',
-    division: '',
-    activityName: '',
-    room: '',
-    asset: '',
-    startTime: '',
-    endTime: '',
-  });
-
+  const [form, setForm] = useState<UsageReportForm>(INITIAL_FORM);
+  const [rooms, setRooms] = useState<Room[]>([]);
+  const [assets, setAssets] = useState<AssetOption[]>([]);
+  const [loadingOptions, setLoadingOptions] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
 
-  function updateField(field: keyof typeof form, value: string) {
+  useEffect(() => {
+    let active = true;
+
+    async function loadOptions() {
+      setLoadingOptions(true);
+      setError('');
+
+      try {
+        const [roomData, assetPage] = await Promise.all([
+          api.get<Room[]>('/catalog/rooms'),
+          api.page<AssetOption>(
+            '/assets?status=TERSEDIA&page=1&per_page=100',
+          ),
+        ]);
+
+        if (!active) return;
+
+        setRooms(roomData);
+        setAssets(assetPage.data);
+      } catch (err) {
+        if (active) {
+          setError(`Gagal memuat pilihan ruangan dan aset: ${getErrorMessage(err)}`);
+        }
+      } finally {
+        if (active) setLoadingOptions(false);
+      }
+    }
+
+    void loadOptions();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  function updateField(
+    field: keyof UsageReportForm,
+    value: string | string[],
+  ) {
     setForm((current) => ({
       ...current,
       [field]: value,
     }));
   }
 
-  // FormEvent tanpa generic agar sesuai dengan tipe FormPage.
-  function handleSubmit(event: FormEvent) {
+  function handleAssetChange(event: React.ChangeEvent<HTMLSelectElement>) {
+    const selectedAssets = Array.from(
+      event.target.selectedOptions,
+      (option) => option.value,
+    );
+
+    updateField('assets', selectedAssets);
+  }
+
+  async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     setNotice('');
     setError('');
@@ -48,28 +136,72 @@ export default function UsageReport() {
       return;
     }
 
-    if (!/^[0-9+\-\s]{9,16}$/.test(form.phone.trim())) {
-      setError(
-        'Nomor telepon harus berisi 9–16 digit atau karakter nomor telepon yang valid.',
-      );
+    if (form.responsibleName.trim().length < 3) {
+      setError('Nama penanggung jawab minimal 3 karakter.');
       return;
     }
 
-    if (new Date(form.endTime) <= new Date(form.startTime)) {
+    if (form.division.trim().length < 2) {
+      setError('Divisi minimal 2 karakter.');
+      return;
+    }
+
+    if (form.activityName.trim().length < 3) {
+      setError('Nama kegiatan minimal 3 karakter.');
+      return;
+    }
+
+    if (!/^[0-9+\-\s]{9,16}$/.test(form.phone.trim())) {
+      setError('Nomor telepon harus berisi 9–16 karakter nomor telepon yang valid.');
+      return;
+    }
+
+    const startDate = new Date(form.startTime);
+    const endDate = new Date(form.endTime);
+
+    if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) {
+      setError('Format waktu mulai atau selesai tidak valid.');
+      return;
+    }
+
+    if (endDate <= startDate) {
       setError('Waktu selesai harus lebih besar dari waktu mulai.');
       return;
     }
 
-    const report = {
-      ...form,
-      submittedAt: new Date().toISOString(),
+    if (endDate <= new Date()) {
+      setError('Perkiraan selesai tidak boleh berada di masa lalu.');
+      return;
+    }
+
+    if (!form.room && form.assets.length === 0) {
+      setError('Pilih ruangan atau minimal satu aset yang digunakan.');
+      return;
+    }
+
+    const payload = {
+      reporter_name: form.responsibleName.trim(),
+      reporter_phone: form.phone.trim(),
+      division: form.division.trim(),
+      activity_name: form.activityName.trim(),
+      room_id: form.room ? Number(form.room) : null,
+      asset_ids: form.assets,
+      start_at: startDate.toISOString(),
+      planned_end_at: endDate.toISOString(),
     };
 
-    console.info('Laporan pemakaian internal:', report);
+    setSubmitting(true);
 
-    setNotice(
-      'Laporan pemakaian berhasil divalidasi. Data masih berupa prototipe frontend dan belum dikirim ke server.',
-    );
+    try {
+      await api.post('/usage-reports', payload);
+
+      setNotice('Laporan pemakaian berhasil dikirim dan tercatat di server.');
+      setForm(INITIAL_FORM);
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -79,7 +211,7 @@ export default function UsageReport() {
         eyebrow="Sarana Prasarana"
         title="Lapor Pemakaian Internal"
         subtitle="Tanpa persetujuan bertingkat. Jadwal langsung masuk kalender."
-        submitLabel="Kirim Laporan"
+        submitLabel={submitting ? 'Mengirim...' : 'Kirim Laporan'}
         onSubmit={handleSubmit}
         onCancel={() => nav('/dashboard')}
       >
@@ -90,7 +222,7 @@ export default function UsageReport() {
             no={1}
             label="Nama Penanggung Jawab"
             required
-            maxLength={100}
+            maxLength={150}
             value={form.responsibleName}
             onChange={(event) =>
               updateField('responsibleName', event.target.value)
@@ -112,7 +244,7 @@ export default function UsageReport() {
             no={3}
             label="Divisi"
             required
-            maxLength={80}
+            maxLength={100}
             value={form.division}
             onChange={(event) => updateField('division', event.target.value)}
             placeholder="Masukkan divisi"
@@ -137,28 +269,55 @@ export default function UsageReport() {
           <Select
             no={5}
             label="Ruangan"
-            options={[
-              'Aula Gereja Kampus',
-              'Ruang Doa',
-              '— Tidak memakai ruangan —',
-            ]}
             value={form.room}
             onChange={(event) => updateField('room', event.target.value)}
-          />
+            disabled={loadingOptions}
+          >
+            <option value="">— Tidak memakai ruangan —</option>
+            {rooms.map((room) => (
+              <option key={room.room_id} value={room.room_id}>
+                {room.room_name}
+              </option>
+            ))}
+          </Select>
 
-          <Select
-            no={6}
-            label="Aset Dipakai"
-            hint="Pilih aset yang tersedia."
-            options={[
-              'Keyboard Yamaha PSR, Mic Wireless (2)',
-              'Proyektor Epson EB-X',
-              '— Tidak ada —',
-            ]}
-            value={form.asset}
-            onChange={(event) => updateField('asset', event.target.value)}
-          />
+          <div className="space-y-2">
+            <label className="block text-sm font-medium text-stone-700">
+              Aset Dipakai
+            </label>
+
+            <select
+              multiple
+              value={form.assets}
+              onChange={handleAssetChange}
+              disabled={loadingOptions}
+              className="field min-h-32 w-full"
+            >
+              {assets.map((asset) => (
+                <option key={asset.asset_id} value={asset.asset_id}>
+                  {asset.asset_code} — {asset.asset_name}
+                </option>
+              ))}
+            </select>
+
+            <p className="text-xs text-stone-500">
+              Pilih satu atau beberapa aset. Gunakan Ctrl (Windows) atau
+              Command (Mac) untuk memilih lebih dari satu.
+            </p>
+          </div>
         </FormGrid>
+
+        {loadingOptions && (
+          <p className="text-sm text-stone-500">
+            Memuat pilihan ruangan dan aset...
+          </p>
+        )}
+
+        {!loadingOptions && rooms.length === 0 && assets.length === 0 && (
+          <Alert tone="warning">
+            Belum ada ruangan atau aset tersedia untuk dipilih.
+          </Alert>
+        )}
 
         <FormSection title="Jadwal Pemakaian" />
 
@@ -169,7 +328,9 @@ export default function UsageReport() {
             type="datetime-local"
             required
             value={form.startTime}
-            onChange={(event) => updateField('startTime', event.target.value)}
+            onChange={(event) =>
+              updateField('startTime', event.target.value)
+            }
           />
 
           <Input
@@ -178,25 +339,21 @@ export default function UsageReport() {
             type="datetime-local"
             required
             value={form.endTime}
-            onChange={(event) => updateField('endTime', event.target.value)}
+            onChange={(event) =>
+              updateField('endTime', event.target.value)
+            }
           />
         </FormGrid>
 
         {error && (
-          <div
-            role="alert"
-            className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
-          >
-            {error}
+          <div role="alert" className="mt-4">
+            <Alert tone="error">{error}</Alert>
           </div>
         )}
 
         {notice && (
-          <div
-            role="status"
-            className="rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-800"
-          >
-            {notice}
+          <div role="status" className="mt-4">
+            <Alert tone="success">{notice}</Alert>
           </div>
         )}
       </FormPage>
