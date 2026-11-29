@@ -1,16 +1,19 @@
-// FSD-2.24 — Service riwayat pelayanan, sakramen, dan katekese umat.
-// TSD Table 28/29: member_records dan sacraments.
+
+// ============================================================
+// FSD-2.24: Service Riwayat Umat
+// SRS: FR-020
+// BR: BR-59, BR-60
+// TSD: Table 63, Table 64, Audit 5.4
 //
-// BR-59: tidak menyediakan UPDATE/DELETE.
-// Koreksi ditambahkan sebagai record baru.
-//
-// BR-60: tanggal kejadian tidak boleh melewati tanggal UTC hari ini
-// sesuai ketentuan TSD.
+// Tidak menggunakan OUTPUT langsung karena kedua tabel
+// mempunyai AFTER INSERT audit trigger.
+// ============================================================
 
 import { randomUUID } from 'node:crypto';
 import type sql from 'mssql';
 
 import { AppError } from '../../lib/AppError.js';
+
 import {
   query,
   withTransaction,
@@ -23,45 +26,41 @@ import type {
   ListMemberRecordsQuery,
 } from './member-records.schema.js';
 
+// ============================================================
+// TYPES
+// ============================================================
+
 interface RecordRow {
   record_id: string;
   member_id: string;
-
-  record_type:
-    | 'PELAYANAN'
-    | 'KATEKESE'
-    | 'SAKRAMEN';
-
+  record_type: 'PELAYANAN' | 'KATEKESE' | 'SAKRAMEN';
   title: string;
-
   record_date: string | Date;
-
   period_id: number | null;
-
   place: string | null;
-
   note: string | null;
-
   corrects_record_id: string | null;
-
   created_at: string | Date;
-
-  source_table:
-    | 'member_records'
-    | 'sacraments';
+  source_table: 'member_records' | 'sacraments';
 }
 
-// Menyamakan format tanggal hasil query menjadi YYYY-MM-DD.
-const asYmd = (value: string | Date) =>
-  value instanceof Date
+// ============================================================
+// HELPER
+// ============================================================
+
+function asYmd(value: string | Date): string {
+  return value instanceof Date
     ? value.toISOString().slice(0, 10)
     : String(value).slice(0, 10);
+}
 
-// BR-60: tanggal tidak boleh melewati tanggal UTC hari ini.
-function assertNotFutureDate(date: string) {
-  const todayUtc = new Date().toISOString().slice(0, 10);
+// BR-60: Tanggal tidak boleh melewati hari UTC sekarang.
+function assertNotFutureDate(date: string): void {
+  const today = new Date()
+    .toISOString()
+    .slice(0, 10);
 
-  if (date > todayUtc) {
+  if (date > today) {
     throw new AppError(
       'ERR-VAL-04',
       'Tanggal riwayat tidak boleh di masa depan',
@@ -74,19 +73,23 @@ function assertNotFutureDate(date: string) {
   }
 }
 
-// Memastikan umat tersedia dan tidak dalam kondisi soft-delete.
+// FSD-2.24 Preconditions.
 async function assertMemberExists(
   memberId: string,
   tx?: sql.Transaction,
-) {
+): Promise<void> {
   const rows = await query<{ member_id: string }>(
     `
       SELECT member_id
-      FROM members
+
+      FROM dbo.members
+
       WHERE member_id = @member_id
         AND is_deleted = 0
     `,
-    { member_id: memberId },
+    {
+      member_id: memberId,
+    },
     tx,
   );
 
@@ -98,16 +101,11 @@ async function assertMemberExists(
   }
 }
 
-/**
- * FSD-2.24 Main Flow Step 2 + AF-2.
- *
- * Menggabungkan data dari:
- * - member_records
- * - sacraments
- *
- * Filter period_id hanya berlaku pada pelayanan dan katekese
- * karena TSD Table 29 tidak menyediakan period_id pada sacraments.
- */
+// ============================================================
+// FSD-2.24 MAIN FLOW STEP 2 + AF-2
+// GET /members/:id/records
+// ============================================================
+
 export async function listMemberRecords(
   memberId: string,
   filters: ListMemberRecordsQuery,
@@ -118,67 +116,40 @@ export async function listMemberRecords(
     `
       WITH all_records AS (
 
-        -- Riwayat pelayanan dan katekese.
         SELECT
           CAST(mr.record_id AS NVARCHAR(36)) AS record_id,
           CAST(mr.member_id AS NVARCHAR(36)) AS member_id,
           mr.record_type,
           mr.title,
-
-          CONVERT(
-            CHAR(10),
-            mr.record_date,
-            23
-          ) AS record_date,
-
+          CONVERT(CHAR(10), mr.record_date, 23) AS record_date,
           mr.period_id,
-
           CAST(NULL AS NVARCHAR(150)) AS place,
-
           mr.note,
-
-          CAST(
-            mr.corrects_record_id AS NVARCHAR(36)
-          ) AS corrects_record_id,
-
+          CAST(mr.corrects_record_id AS NVARCHAR(36))
+            AS corrects_record_id,
           mr.created_at,
-
           N'member_records' AS source_table
 
-        FROM member_records mr
+        FROM dbo.member_records mr
 
         WHERE mr.member_id = @member_id
 
         UNION ALL
 
-        -- Riwayat sakramen.
         SELECT
           CAST(s.sacrament_id AS NVARCHAR(36)) AS record_id,
           CAST(s.member_id AS NVARCHAR(36)) AS member_id,
-
           N'SAKRAMEN' AS record_type,
-
           s.sacrament_type AS title,
-
-          CONVERT(
-            CHAR(10),
-            s.sacrament_date,
-            23
-          ) AS record_date,
-
+          CONVERT(CHAR(10), s.sacrament_date, 23) AS record_date,
           CAST(NULL AS INT) AS period_id,
-
           s.place,
-
           s.note,
-
           CAST(NULL AS NVARCHAR(36)) AS corrects_record_id,
-
           s.created_at,
-
           N'sacraments' AS source_table
 
-        FROM sacraments s
+        FROM dbo.sacraments s
 
         WHERE s.member_id = @member_id
       )
@@ -228,14 +199,11 @@ export async function listMemberRecords(
   }));
 }
 
-/**
- * FSD-2.24 Main Flow Step 3-5.
- *
- * Menambahkan riwayat baru.
- * Audit trail dihasilkan oleh database trigger.
- *
- * Semua operasi insert berada dalam satu transaksi.
- */
+// ============================================================
+// FSD-2.24 MAIN FLOW STEP 3-5
+// POST /members/:id/records
+// ============================================================
+
 export async function createMemberRecord(
   memberId: string,
   input: CreateMemberRecordInput,
@@ -252,15 +220,15 @@ export async function createMemberRecord(
     async (tx) => {
       await assertMemberExists(memberId, tx);
 
-      // ==================================================
-      // JENIS 1: SAKRAMEN
-      // TSD Table 29: tabel sacraments
-      // ==================================================
+      // ------------------------------------------------------
+      // SAKRAMEN
+      // TSD Table 64.
+      // ------------------------------------------------------
 
       if (input.record_type === 'SAKRAMEN') {
         await query(
           `
-            INSERT INTO sacraments (
+            INSERT INTO dbo.sacraments (
               sacrament_id,
               member_id,
               sacrament_type,
@@ -268,6 +236,7 @@ export async function createMemberRecord(
               place,
               note
             )
+
             VALUES (
               @record_id,
               @member_id,
@@ -302,16 +271,15 @@ export async function createMemberRecord(
         };
       }
 
-      // ==================================================
-      // JENIS 2: PELAYANAN / KATEKESE
-      // TSD Table 28: tabel member_records
-      // ==================================================
+      // ------------------------------------------------------
+      // PELAYANAN / KATEKESE
+      // TSD Table 63.
+      // ------------------------------------------------------
 
-      // Pastikan periode benar-benar tersedia.
       const period = await query<{ period_id: number }>(
         `
           SELECT period_id
-          FROM periods
+          FROM dbo.periods
           WHERE period_id = @period_id
         `,
         {
@@ -323,14 +291,14 @@ export async function createMemberRecord(
       if (!period[0]) {
         throw new AppError(
           'ERR-DATA-01',
-          'Periode tidak ditemukan',
+          'Periode kepengurusan tidak ditemukan',
         );
       }
 
-      // ==================================================
-      // FSD-2.24 AF-1: KOREKSI RIWAYAT
-      // Record lama tidak diubah atau dihapus.
-      // ==================================================
+      // ------------------------------------------------------
+      // FSD-2.24 AF-1
+      // Validasi record asal koreksi.
+      // ------------------------------------------------------
 
       if (input.corrects_record_id) {
         const original = await query<{
@@ -338,7 +306,9 @@ export async function createMemberRecord(
         }>(
           `
             SELECT record_id
-            FROM member_records
+
+            FROM dbo.member_records
+
             WHERE record_id = @record_id
               AND member_id = @member_id
               AND record_type = @record_type
@@ -354,14 +324,25 @@ export async function createMemberRecord(
         if (!original[0]) {
           throw new AppError(
             'ERR-DATA-01',
-            'Riwayat yang akan dikoreksi tidak ditemukan pada umat dan jenis riwayat tersebut',
+            'Riwayat yang dikoreksi tidak ditemukan',
+          );
+        }
+
+        if (
+          input.corrects_record_id.toLowerCase() ===
+          recordId.toLowerCase()
+        ) {
+          throw new AppError(
+            'ERR-VAL-01',
+            'Riwayat tidak dapat mengoreksi dirinya sendiri',
           );
         }
       }
 
+      // Insert record baru tanpa mengubah record sebelumnya.
       await query(
         `
-          INSERT INTO member_records (
+          INSERT INTO dbo.member_records (
             record_id,
             member_id,
             record_type,
@@ -371,6 +352,7 @@ export async function createMemberRecord(
             note,
             corrects_record_id
           )
+
           VALUES (
             @record_id,
             @member_id,

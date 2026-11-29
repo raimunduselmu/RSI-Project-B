@@ -1,14 +1,19 @@
 
-// ==================================================
-// FSD-2.23 & FSD-2.24: Controller modul Keumatan
-// TSD 3.1: Respons API { status, data, message, meta }
-//
-// Controller bertanggung jawab menangani request,
-// meneruskan proses ke service, dan mengirim respons.
-// ==================================================
+// ============================================================
+// FSD-2.23: Kelola Data Umat
+// FSD-2.24: Kelola Riwayat Pelayanan & Sakramen/Katekese
+// SRS: FR-019, FR-020, FR-021, FR-053
+// BR: BR-56, BR-57, BR-58, BR-59, BR-60, BR-114
+// TSD: Response Envelope 3.1
+// ============================================================
 
 import { asyncHandler } from '../../lib/asyncHandler.js';
-import { created, ok, paginated } from '../../lib/response.js';
+
+import {
+  created,
+  ok,
+  paginated,
+} from '../../lib/response.js';
 
 import type {
   ListMembersQuery,
@@ -25,17 +30,14 @@ import type {
 
 import * as recordsService from './member-records.service.js';
 
-// ==================================================
-// FSD-2.23: Manajemen Data Umat
-// ==================================================
+// ============================================================
+// FSD-2.23: DATA UMAT
+// ============================================================
 
-/**
- * GET /members
- * Menampilkan daftar umat dengan pencarian,
- * filter, dan paginasi.
- */
+// GET /members
 export const list = asyncHandler(async (req, res) => {
   const filters = req.query as unknown as ListMembersQuery;
+
   const result = await membersService.listMembers(filters);
 
   return paginated(
@@ -47,10 +49,7 @@ export const list = asyncHandler(async (req, res) => {
   );
 });
 
-/**
- * POST /members
- * Menambahkan data umat setelah persetujuan consent.
- */
+// POST /members
 export const create = asyncHandler(async (req, res) => {
   const member = await membersService.createMember(
     req.body,
@@ -65,12 +64,11 @@ export const create = asyncHandler(async (req, res) => {
   );
 });
 
-/**
- * GET /members/:id
- * Menampilkan detail data umat.
- */
+// GET /members/:id
 export const getById = asyncHandler(async (req, res) => {
-  const member = await membersService.getMemberById(req.params.id);
+  const member = await membersService.getMemberById(
+    req.params.id,
+  );
 
   return ok(
     res,
@@ -79,10 +77,7 @@ export const getById = asyncHandler(async (req, res) => {
   );
 });
 
-/**
- * PATCH /members/:id
- * Memperbarui profil dan data consent umat.
- */
+// PATCH /members/:id
 export const updateById = asyncHandler(async (req, res) => {
   const member = await membersService.updateMember(
     req.params.id,
@@ -98,10 +93,7 @@ export const updateById = asyncHandler(async (req, res) => {
   );
 });
 
-/**
- * PATCH /members/:id/status
- * Memperbarui status umat beserta alasan dan waktu perubahan.
- */
+// PATCH /members/:id/status
 export const updateStatus = asyncHandler(async (req, res) => {
   const result = await membersService.updateMemberStatus(
     req.params.id,
@@ -117,10 +109,7 @@ export const updateStatus = asyncHandler(async (req, res) => {
   );
 });
 
-/**
- * DELETE /members/:id
- * Menonaktifkan data umat menggunakan soft-delete.
- */
+// DELETE /members/:id
 export const remove = asyncHandler(async (req, res) => {
   const result = await membersService.softDeleteMember(
     req.params.id,
@@ -131,19 +120,15 @@ export const remove = asyncHandler(async (req, res) => {
   return ok(
     res,
     result,
-    'Data umat berhasil dinonaktifkan secara soft-delete',
+    'Data umat berhasil dinonaktifkan',
   );
 });
 
-// ==================================================
-// FSD-2.24: Riwayat Pelayanan, Sakramen, dan Katekese
-// ==================================================
+// ============================================================
+// FSD-2.24: RIWAYAT UMAT
+// ============================================================
 
-/**
- * GET /members/:id/records
- * Menampilkan riwayat pelayanan, sakramen, dan katekese
- * secara kronologis berdasarkan data umat.
- */
+// GET /members/:id/records
 export const getByIdRecords = asyncHandler(async (req, res) => {
   const records = await recordsService.listMemberRecords(
     req.params.id,
@@ -157,13 +142,7 @@ export const getByIdRecords = asyncHandler(async (req, res) => {
   );
 });
 
-/**
- * POST /members/:id/records
- * Menambahkan riwayat pelayanan, sakramen, atau katekese.
- *
- * Data bersifat append-only. Koreksi dilakukan melalui
- * catatan koreksi atau pencatatan baru sesuai jenis riwayat.
- */
+// POST /members/:id/records
 export const postByIdRecords = asyncHandler(async (req, res) => {
   const record = await recordsService.createMemberRecord(
     req.params.id,

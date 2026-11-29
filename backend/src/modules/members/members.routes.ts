@@ -1,15 +1,25 @@
-// ==================================================
-// FSD-2.23: RBAC dan endpoint data umat
-// TSD 3.2: /api/v1/members
-// Admin, PHT, dan Pastor sesuai FSD; DELETE khusus Admin sesuai TSD.
-// ==================================================
 
-import { Router } from 'express';
+// ============================================================
+// FSD-2.23 dan FSD-2.24
+// Routes modul Keumatan.
+//
+// BR-56, BR-57, BR-58, BR-59, BR-60, BR-114
+// TSD Endpoint Matrix 3.2.
+// ============================================================
+
+import {
+  Router,
+  type RequestHandler,
+} from 'express';
+
+import { AppError } from '../../lib/AppError.js';
 import { requireAuth } from '../../middleware/auth.js';
 import { enforcePasswordChange } from '../../middleware/mustChangePassword.js';
 import { requireRole } from '../../middleware/requireRole.js';
 import { validate } from '../../middleware/validate.js';
+
 import * as c from './members.controller.js';
+
 import {
   idParam,
   listMembersQuerySchema,
@@ -17,71 +27,84 @@ import {
   updateMemberSchema,
   updateMemberStatusSchema,
 } from './members.schema.js';
+
 import {
   createMemberRecordSchema,
   listMemberRecordsQuerySchema,
 } from './member-records.schema.js';
 
 export const membersRoutes = Router();
-const authed = [requireAuth, enforcePasswordChange];
-const memberManagers = requireRole('Admin', 'PHT', 'Pastor');
 
-// FSD-2.23 Main Flow Step 1: daftar, pencarian, filter kategori/status/periode.
-membersRoutes.get(
-  '/', ...authed, memberManagers,
-  validate(listMembersQuerySchema, 'query'), c.list,
+const authed = [
+  requireAuth,
+  enforcePasswordChange,
+];
+
+const memberManagers = requireRole(
+  'Admin',
+  'PHT',
+  'Pastor',
 );
 
-// FSD-2.23 Main Flow Step 2-4: tambah umat dengan consent eksplisit.
+// ============================================================
+// FSD-2.23: DATA UMAT
+// ============================================================
+
+membersRoutes.get(
+  '/',
+  ...authed,
+  memberManagers,
+  validate(listMembersQuerySchema, 'query'),
+  c.list,
+);
+
 membersRoutes.post(
-  '/', ...authed, memberManagers,
-  validate(createMemberSchema, 'body'), c.create,
+  '/',
+  ...authed,
+  memberManagers,
+  validate(createMemberSchema, 'body'),
+  c.create,
 );
 
-// FSD-2.24: route tetap terdaftar; implementasi dipindahkan ke branch riwayat umat.
 membersRoutes.get(
-  '/:id/records', ...authed, memberManagers,
-  validate(idParam, 'params'), c.getByIdRecords,
-);
-membersRoutes.post(
-  '/:id/records', ...authed, memberManagers,
-  validate(idParam, 'params'), c.postByIdRecords,
-);
-
-// FSD-2.23: detail data umat.
-membersRoutes.get(
-  '/:id', ...authed, memberManagers,
-  validate(idParam, 'params'), c.getById,
-);
-
-// FSD-2.23: ubah identitas/kontak/consent umat.
-membersRoutes.patch(
-  '/:id', ...authed, memberManagers,
+  '/:id',
+  ...authed,
+  memberManagers,
   validate(idParam, 'params'),
-  validate(updateMemberSchema, 'body'), c.updateById,
+  c.getById,
 );
 
-// FSD-2.23 AF-1: perubahan status wajib disertai alasan.
 membersRoutes.patch(
-  '/:id/status', ...authed, memberManagers,
+  '/:id',
+  ...authed,
+  memberManagers,
   validate(idParam, 'params'),
-  validate(updateMemberStatusSchema, 'body'), c.updateStatus,
+  validate(updateMemberSchema, 'body'),
+  c.updateById,
 );
 
-// TSD endpoint matrix: soft-delete hanya dapat dilakukan Admin.
+membersRoutes.patch(
+  '/:id/status',
+  ...authed,
+  memberManagers,
+  validate(idParam, 'params'),
+  validate(updateMemberStatusSchema, 'body'),
+  c.updateStatus,
+);
+
+// Soft-delete hanya Admin.
 membersRoutes.delete(
-  '/:id', ...authed, requireRole('Admin'),
-  validate(idParam, 'params'), c.remove,
+  '/:id',
+  ...authed,
+  requireRole('Admin'),
+  validate(idParam, 'params'),
+  c.remove,
 );
 
-// FSD-2.24 GET/POST /:id/records ditambahkan pada branch riwayat umat.
-// ==================================================
-// FSD-2.24: Riwayat Pelayanan & Sakramen/Katekese
-// Admin, PHT, Pastor
-// ==================================================
+// ============================================================
+// FSD-2.24: RIWAYAT UMAT
+// ============================================================
 
-// GET /members/:id/records
-// Menampilkan riwayat umat dan filter jenis/periode.
 membersRoutes.get(
   '/:id/records',
   ...authed,
@@ -91,8 +114,6 @@ membersRoutes.get(
   c.getByIdRecords,
 );
 
-// POST /members/:id/records
-// Menambahkan riwayat baru secara append-only.
 membersRoutes.post(
   '/:id/records',
   ...authed,
@@ -100,4 +121,66 @@ membersRoutes.post(
   validate(idParam, 'params'),
   validate(createMemberRecordSchema, 'body'),
   c.postByIdRecords,
+);
+
+// ============================================================
+// FSD-2.24 EF-4
+// Riwayat tidak boleh diubah atau dihapus.
+// ============================================================
+
+const rejectRecordMutation: RequestHandler = (
+  _req,
+  _res,
+  next,
+) => {
+  next(
+    new AppError(
+      'ERR-AUTH-03',
+      'Riwayat bersifat append-only dan tidak dapat diubah atau dihapus',
+    ),
+  );
+};
+
+// Operasi mutasi terhadap koleksi riwayat.
+membersRoutes.put(
+  '/:id/records',
+  ...authed,
+  memberManagers,
+  rejectRecordMutation,
+);
+
+membersRoutes.patch(
+  '/:id/records',
+  ...authed,
+  memberManagers,
+  rejectRecordMutation,
+);
+
+membersRoutes.delete(
+  '/:id/records',
+  ...authed,
+  memberManagers,
+  rejectRecordMutation,
+);
+
+// Operasi mutasi terhadap satu riwayat.
+membersRoutes.put(
+  '/:id/records/:recordId',
+  ...authed,
+  memberManagers,
+  rejectRecordMutation,
+);
+
+membersRoutes.patch(
+  '/:id/records/:recordId',
+  ...authed,
+  memberManagers,
+  rejectRecordMutation,
+);
+
+membersRoutes.delete(
+  '/:id/records/:recordId',
+  ...authed,
+  memberManagers,
+  rejectRecordMutation,
 );

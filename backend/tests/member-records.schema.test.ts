@@ -1,5 +1,10 @@
-// FSD-2.24 — Unit test validasi riwayat umat.
-// Tidak membutuhkan koneksi database.
+
+// ============================================================
+// FSD-2.24: Unit test schema riwayat umat
+// BR-59: Append-only
+// BR-60: Tanggal tidak boleh di masa depan
+// TSD: Table 63 dan Table 64
+// ============================================================
 
 import { describe, expect, it } from 'vitest';
 
@@ -8,11 +13,10 @@ import {
   listMemberRecordsQuerySchema,
 } from '../src/modules/members/member-records.schema.js';
 
-// ==================================================
-// PELAYANAN DAN KATEKESE
-// ==================================================
+const VALID_UUID =
+  '550e8400-e29b-41d4-a716-446655440000';
 
-describe('FSD-2.24 — Riwayat pelayanan dan katekese', () => {
+describe('FSD-2.24 — Pelayanan dan Katekese', () => {
   const valid = {
     record_type: 'PELAYANAN',
     title: 'Anggota koor',
@@ -20,13 +24,13 @@ describe('FSD-2.24 — Riwayat pelayanan dan katekese', () => {
     period_id: 1,
   };
 
-  it('menerima riwayat pelayanan yang valid', () => {
+  it('menerima pelayanan yang valid', () => {
     expect(
       createMemberRecordSchema.safeParse(valid).success,
     ).toBe(true);
   });
 
-  it('menerima riwayat katekese', () => {
+  it('menerima katekese yang valid', () => {
     expect(
       createMemberRecordSchema.safeParse({
         ...valid,
@@ -53,14 +57,16 @@ describe('FSD-2.24 — Riwayat pelayanan dan katekese', () => {
     ).toBe(false);
   });
 
-  it('menolak format dan tanggal kalender yang tidak valid', () => {
+  it('menolak format tanggal yang salah', () => {
     expect(
       createMemberRecordSchema.safeParse({
         ...valid,
         record_date: '10-05-2025',
       }).success,
     ).toBe(false);
+  });
 
+  it('menolak tanggal kalender tidak valid', () => {
     expect(
       createMemberRecordSchema.safeParse({
         ...valid,
@@ -78,102 +84,126 @@ describe('FSD-2.24 — Riwayat pelayanan dan katekese', () => {
     ).toBe(false);
   });
 
-  it('mewajibkan catatan ketika membuat koreksi', () => {
+  it('mewajibkan catatan saat melakukan koreksi', () => {
     expect(
       createMemberRecordSchema.safeParse({
         ...valid,
-        corrects_record_id:
-          'c56a4180-65aa-42ec-a945-5fd21dec0538',
+        corrects_record_id: VALID_UUID,
       }).success,
     ).toBe(false);
   });
 
-  it('menerima koreksi dengan catatan dan referensi UUID', () => {
+  it('menerima koreksi dengan catatan', () => {
     expect(
       createMemberRecordSchema.safeParse({
         ...valid,
+        corrects_record_id: VALID_UUID,
         note: 'Koreksi tanggal pencatatan',
-        corrects_record_id:
-          'c56a4180-65aa-42ec-a945-5fd21dec0538',
       }).success,
     ).toBe(true);
   });
+
+  it('menolak UUID koreksi tidak valid', () => {
+    expect(
+      createMemberRecordSchema.safeParse({
+        ...valid,
+        corrects_record_id: '123',
+        note: 'Koreksi',
+      }).success,
+    ).toBe(false);
+  });
 });
 
-// ==================================================
-// SAKRAMEN
-// ==================================================
-
-describe('FSD-2.24 — Riwayat sakramen', () => {
-  const validSacrament = {
+describe('FSD-2.24 — Sakramen', () => {
+  const valid = {
     record_type: 'SAKRAMEN',
     title: 'Baptis',
     record_date: '2020-08-15',
     place: 'Gereja St. Maria',
   };
 
-  it('menerima data sakramen sesuai TSD Table 29', () => {
+  it('menerima data sakramen yang valid', () => {
     expect(
-      createMemberRecordSchema.safeParse(
-        validSacrament,
-      ).success,
+      createMemberRecordSchema.safeParse(valid).success,
     ).toBe(true);
   });
 
-  it('menolak judul sakramen melebihi 30 karakter', () => {
+  it('menerima sakramen tanpa tempat', () => {
+    const { place: _place, ...data } = valid;
+
+    expect(
+      createMemberRecordSchema.safeParse(data).success,
+    ).toBe(true);
+  });
+
+  it('menolak judul sakramen lebih dari 30 karakter', () => {
     expect(
       createMemberRecordSchema.safeParse({
-        ...validSacrament,
+        ...valid,
         title: 'x'.repeat(31),
       }).success,
     ).toBe(false);
   });
 
-  it('menolak period_id pada sakramen karena kolom tersebut tidak ada di TSD Table 29', () => {
+  it('menolak period_id karena belum tersedia di TSD Table 64', () => {
     expect(
       createMemberRecordSchema.safeParse({
-        ...validSacrament,
+        ...valid,
         period_id: 1,
       }).success,
     ).toBe(false);
   });
 
-  it('menolak field tambahan yang tidak dikenal', () => {
+  it('menolak corrects_record_id untuk sakramen', () => {
     expect(
       createMemberRecordSchema.safeParse({
-        ...validSacrament,
+        ...valid,
+        corrects_record_id: VALID_UUID,
+      }).success,
+    ).toBe(false);
+  });
+
+  it('menolak field yang tidak dikenal', () => {
+    expect(
+      createMemberRecordSchema.safeParse({
+        ...valid,
         unexpected: true,
       }).success,
     ).toBe(false);
   });
 });
 
-// ==================================================
-// FILTER RIWAYAT
-// ==================================================
-
 describe('FSD-2.24 — Filter riwayat', () => {
   it('menerima filter jenis dan periode', () => {
-    const parsed =
-      listMemberRecordsQuerySchema.safeParse({
-        record_type: 'KATEKESE',
-        period_id: '2',
-      });
+    const result = listMemberRecordsQuerySchema.safeParse({
+      record_type: 'KATEKESE',
+      period_id: '2',
+    });
 
-    expect(parsed.success).toBe(true);
+    expect(result.success).toBe(true);
 
-    if (parsed.success) {
-      expect(parsed.data.period_id).toBe(2);
+    if (result.success) {
+      expect(result.data.period_id).toBe(2);
     }
   });
 
-  it('menolak jenis dan periode yang tidak valid', () => {
+  it('menerima filter sakramen', () => {
+    expect(
+      listMemberRecordsQuerySchema.safeParse({
+        record_type: 'SAKRAMEN',
+      }).success,
+    ).toBe(true);
+  });
+
+  it('menolak jenis riwayat yang tidak valid', () => {
     expect(
       listMemberRecordsQuerySchema.safeParse({
         record_type: 'LAINNYA',
       }).success,
     ).toBe(false);
+  });
 
+  it('menolak periode nol', () => {
     expect(
       listMemberRecordsQuerySchema.safeParse({
         period_id: '0',
