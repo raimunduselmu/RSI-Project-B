@@ -21,16 +21,6 @@ interface TemporaryPassword {
   password: string;
 }
 
-interface UserListResponse {
-  data: UserRow[];
-  meta?: {
-    current_page: number;
-    per_page: number;
-    total: number;
-    last_page: number;
-  };
-}
-
 interface ResetPasswordResponse {
   temporary_password: string;
 }
