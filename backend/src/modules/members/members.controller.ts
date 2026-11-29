@@ -1,23 +1,35 @@
-// FSD-2.23: Controller modul Keumatan
-// Controller hanya menangani request, memanggil service,
-// dan membentuk response sesuai TSD 3.1.
+
+// ============================================================
+// FSD-2.23: Controller Data Umat
+// SRS: FR-019, FR-021, FR-053
+// BR: BR-56, BR-57, BR-58, BR-114
+// TSD: Response Envelope 3.1
+// ============================================================
 
 import { asyncHandler } from '../../lib/asyncHandler.js';
-import { AppError } from '../../lib/AppError.js';
-import { created, ok, paginated } from '../../lib/response.js';
-import type { ListMembersQuery } from './members.schema.js';
-import * as service from './members.service.js';
+import {
+  created,
+  ok,
+  paginated,
+} from '../../lib/response.js';
 
-/**
- * GET /members
- *
- * FSD-2.23:
- * Daftar umat, pencarian, filter, dan paginasi.
- */
+import type {
+  ListMembersQuery,
+  UpdateMemberInput,
+  UpdateMemberStatusInput,
+} from './members.schema.js';
+
+import * as membersService from './members.service.js';
+
+// ------------------------------------------------------------
+// GET /members
+// FSD-2.23: Daftar, pencarian, filter, pagination.
+// ------------------------------------------------------------
+
 export const list = asyncHandler(async (req, res) => {
   const filters = req.query as unknown as ListMembersQuery;
 
-  const result = await service.listMembers(filters);
+  const result = await membersService.listMembers(filters);
 
   return paginated(
     res,
@@ -28,10 +40,14 @@ export const list = asyncHandler(async (req, res) => {
   );
 });
 
+// ------------------------------------------------------------
+// POST /members
+// FSD-2.23: Tambah umat.
+// BR-114: Consent wajib.
+// ------------------------------------------------------------
 
-/** POST /members — FSD-2.23 */
 export const create = asyncHandler(async (req, res) => {
-  const member = await service.createMember(
+  const member = await membersService.createMember(
     req.body,
     req.user!,
     req.ip,
@@ -44,15 +60,15 @@ export const create = asyncHandler(async (req, res) => {
   );
 });
 
-// ==================================================
-// FSD-2.23: Detail Data Umat
+// ------------------------------------------------------------
 // GET /members/:id
-// ==================================================
+// FSD-2.23: Detail umat.
+// ------------------------------------------------------------
 
 export const getById = asyncHandler(async (req, res) => {
-  const { id } = req.params;
-
-  const member = await service.getMemberById(id);
+  const member = await membersService.getMemberById(
+    req.params.id,
+  );
 
   return ok(
     res,
@@ -61,17 +77,63 @@ export const getById = asyncHandler(async (req, res) => {
   );
 });
 
-/** PATCH /members/:id — FSD-2.23 */
-export const updateById = asyncHandler(async (_req, _res) => {
-  throw new AppError('ERR-SYS-02', 'Belum diimplementasikan (FSD-2.23)');
+// ------------------------------------------------------------
+// PATCH /members/:id
+// FSD-2.23: Update profil dan consent.
+// ------------------------------------------------------------
+
+export const updateById = asyncHandler(async (req, res) => {
+  const member = await membersService.updateMember(
+    req.params.id,
+    req.body as UpdateMemberInput,
+    req.user!,
+    req.ip,
+  );
+
+  return ok(
+    res,
+    member,
+    'Data umat berhasil diperbarui',
+  );
 });
 
-/** GET /members/:id/records — FSD-2.24 */
-export const getByIdRecords = asyncHandler(async (_req, _res) => {
-  throw new AppError('ERR-SYS-02', 'Belum diimplementasikan (FSD-2.24)');
+// ------------------------------------------------------------
+// PATCH /members/:id/status
+// FSD-2.23 AF-1: Perubahan status beserta alasan.
+// ------------------------------------------------------------
+
+export const updateStatus = asyncHandler(async (req, res) => {
+  const result = await membersService.updateMemberStatus(
+    req.params.id,
+    req.body as UpdateMemberStatusInput,
+    req.user!,
+    req.ip,
+  );
+
+  return ok(
+    res,
+    result,
+    'Status umat berhasil diperbarui',
+  );
 });
 
-/** POST /members/:id/records — FSD-2.24 */
-export const postByIdRecords = asyncHandler(async (_req, _res) => {
-  throw new AppError('ERR-SYS-02', 'Belum diimplementasikan (FSD-2.24)');
+// ------------------------------------------------------------
+// DELETE /members/:id
+// FSD FR-019 + BR-58.
+// Soft-delete, bukan penghapusan permanen.
+// Admin only sesuai TSD Endpoint Matrix.
+// ------------------------------------------------------------
+
+export const remove = asyncHandler(async (req, res) => {
+  const result = await membersService.softDeleteMember(
+    req.params.id,
+    req.user!,
+    req.ip,
+  );
+
+  return ok(
+    res,
+    result,
+    'Data umat berhasil dinonaktifkan',
+  );
 });
