@@ -29,6 +29,83 @@ components:
         error_code: { type: string, example: ERR-LOAN-01 }
         message: { type: string }
         details: { type: object, additionalProperties: { type: array, items: { type: string } } }
+        DonorInput:
+      type: object
+      required: [donor_name]
+      properties:
+        donor_name:
+          type: string
+          maxLength: 150
+        phone:
+          type: string
+          nullable: true
+          maxLength: 20
+        email:
+          type: string
+          format: email
+          nullable: true
+          maxLength: 150
+        consent_public:
+          type: boolean
+          default: false
+
+    DonationInput:
+      type: object
+      required: [donation_type, received_date]
+      properties:
+        donation_type:
+          type: string
+          enum: [PERSEMBAHAN, UANG, BARANG]
+        donor_id:
+          type: integer
+          minimum: 1
+        new_donor:
+          $ref: '#/components/schemas/DonorInput'
+        consent_public:
+          type: boolean
+          description: Pembaruan consent donatur lama jika dikirim eksplisit
+        amount:
+          type: number
+          exclusiveMinimum: true
+          minimum: 0
+        item_name:
+          type: string
+          maxLength: 150
+        item_category_id:
+          type: integer
+          minimum: 1
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 500
+          default: 1
+        received_date:
+          type: string
+          format: date
+        note:
+          type: string
+          maxLength: 1000
+
+    DonationCorrectionInput:
+      type: object
+      required: [reason, corrected_data]
+      properties:
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 255
+        corrected_data:
+          type: object
+          minProperties: 1
+          additionalProperties: false
+          properties:
+            amount:
+              type: number
+              exclusiveMinimum: true
+              minimum: 0
+            note:
+              type: string
+              maxLength: 1000
     AssetInput:
       type: object
       required: [asset_name, category_id, location_text, source_type, acquired_date]
@@ -1309,3 +1386,116 @@ paths:
 
         '422':
           description: ERR-VAL-01 — Input tidak valid; ERR-VAL-04 — Tanggal riwayat di masa depan.
+    /donors:
+    get:
+      tags: [Keuangan]
+      summary: Daftar donatur (FSD-2.32)
+      description: Bendahara, Admin, dan PHT. Mendukung q, page, dan per_page.
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PerPage' }
+      responses:
+        '200':
+          description: Daftar donatur
+        '403':
+          description: ERR-AUTH-03
+
+    post:
+      tags: [Keuangan]
+      summary: Tambah donatur (FSD-2.32 AF-2)
+      description: Hanya Bendahara dan Admin.
+      security: [{ cookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DonorInput'
+      responses:
+        '201':
+          description: Donatur dibuat
+        '422':
+          description: ERR-VAL-01
+
+  /donations:
+    get:
+      tags: [Keuangan]
+      summary: Daftar persembahan dan donasi (FSD-2.32)
+      description: Bendahara, Admin, dan PHT. Mendukung pencarian, jenis, periode, rentang tanggal, dan paginasi.
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+        - { name: donation_type, in: query, schema: { type: string, enum: [PERSEMBAHAN, UANG, BARANG] } }
+        - { name: period_id, in: query, schema: { type: integer } }
+        - { name: date_from, in: query, schema: { type: string, format: date } }
+        - { name: date_to, in: query, schema: { type: string, format: date } }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PerPage' }
+      responses:
+        '200':
+          description: Daftar penerimaan
+        '403':
+          description: ERR-AUTH-03
+
+    post:
+      tags: [Keuangan]
+      summary: Catat persembahan atau donasi (FSD-2.32)
+      description: >
+        Bendahara dan Admin. Donasi uang/persembahan otomatis membuat kas masuk.
+        Donasi barang membuat aset per unit dalam satu transaksi.
+        Lokasi awal ditandai Belum ditentukan untuk dilengkapi Sarpras.
+      security: [{ cookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DonationInput'
+      responses:
+        '201':
+          description: Donasi tercatat
+        '409':
+          description: ERR-DATA-04 — Periode telah diarsipkan
+        '422':
+          description: ERR-VAL-01 atau ERR-VAL-08
+        '503':
+          description: ERR-SYS-01
+
+  /donations/{id}/corrections:
+    get:
+      tags: [Keuangan]
+      summary: Riwayat jurnal koreksi donasi (FSD-2.32 AF-1)
+      description: Bendahara, Admin, dan PHT dapat melihat seluruh koreksi secara kronologis.
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/UuidId' }
+      responses:
+        '200':
+          description: Riwayat koreksi
+        '404':
+          description: ERR-DATA-01
+
+    post:
+      tags: [Keuangan]
+      summary: Catat jurnal koreksi donasi (FSD-2.32 AF-1)
+      description: Catatan donasi awal tidak diubah atau dihapus. Koreksi nominal menghasilkan transaksi kas penyesuaian.
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/UuidId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DonationCorrectionInput'
+      responses:
+        '201':
+          description: Jurnal koreksi dibuat
+        '404':
+          description: ERR-DATA-01 — Donasi tidak ditemukan
+        '409':
+          description: ERR-DATA-04 — Periode telah diarsipkan
+        '422':
+          description: ERR-VAL-01 atau ERR-VAL-08
