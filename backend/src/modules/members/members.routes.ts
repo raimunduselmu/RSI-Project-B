@@ -1,22 +1,37 @@
-// FSD-2.23: RBAC data umat
-// TSD 3.2: Endpoint /members
-//
-// Admin, PHT, dan Pastor memiliki akses sesuai FSD v1.2.
-// Tidak ada role Umat yang login.
 
-import { Router } from 'express';
+// ============================================================
+// FSD-2.23 dan FSD-2.24
+// Routes modul Keumatan.
+//
+// BR-56, BR-57, BR-58, BR-59, BR-60, BR-114
+// TSD Endpoint Matrix 3.2.
+// ============================================================
+
+import {
+  Router,
+  type RequestHandler,
+} from 'express';
+
+import { AppError } from '../../lib/AppError.js';
 import { requireAuth } from '../../middleware/auth.js';
 import { enforcePasswordChange } from '../../middleware/mustChangePassword.js';
 import { requireRole } from '../../middleware/requireRole.js';
 import { validate } from '../../middleware/validate.js';
+
 import * as c from './members.controller.js';
 
-// FSD-2.23: Schema validasi endpoint members
 import {
   idParam,
   listMembersQuerySchema,
   createMemberSchema,
+  updateMemberSchema,
+  updateMemberStatusSchema,
 } from './members.schema.js';
+
+import {
+  createMemberRecordSchema,
+  listMemberRecordsQuerySchema,
+} from './member-records.schema.js';
 
 export const membersRoutes = Router();
 
@@ -25,56 +40,147 @@ const authed = [
   enforcePasswordChange,
 ];
 
-// FSD-2.23: Daftar umat
+const memberManagers = requireRole(
+  'Admin',
+  'PHT',
+  'Pastor',
+);
+
+// ============================================================
+// FSD-2.23: DATA UMAT
+// ============================================================
+
 membersRoutes.get(
   '/',
   ...authed,
-  requireRole('Admin', 'PHT', 'Pastor'),
+  memberManagers,
   validate(listMembersQuerySchema, 'query'),
   c.list,
 );
 
-
- // FSD-2.23: Tambah umat
- // Actor: Admin, PHT, Pastor
 membersRoutes.post(
   '/',
   ...authed,
-  requireRole('Admin', 'PHT', 'Pastor'),
+  memberManagers,
   validate(createMemberSchema, 'body'),
   c.create,
 );
 
-// FSD-2.23: Detail Data Umat
-// BR-57: Data lengkap hanya untuk Admin, PHT, dan Pastor
 membersRoutes.get(
   '/:id',
   ...authed,
-  requireRole('Admin', 'PHT', 'Pastor'),
+  memberManagers,
   validate(idParam, 'params'),
   c.getById,
 );
 
-// FSD-2.23: Ubah data umat
 membersRoutes.patch(
   '/:id',
   ...authed,
-  requireRole('Admin', 'PHT', 'Pastor'),
+  memberManagers,
+  validate(idParam, 'params'),
+  validate(updateMemberSchema, 'body'),
   c.updateById,
 );
 
-// FSD-2.24: Riwayat umat
+membersRoutes.patch(
+  '/:id/status',
+  ...authed,
+  memberManagers,
+  validate(idParam, 'params'),
+  validate(updateMemberStatusSchema, 'body'),
+  c.updateStatus,
+);
+
+// Soft-delete hanya Admin.
+membersRoutes.delete(
+  '/:id',
+  ...authed,
+  requireRole('Admin'),
+  validate(idParam, 'params'),
+  c.remove,
+);
+
+// ============================================================
+// FSD-2.24: RIWAYAT UMAT
+// ============================================================
+
 membersRoutes.get(
   '/:id/records',
   ...authed,
-  requireRole('Admin', 'PHT', 'Pastor'),
+  memberManagers,
+  validate(idParam, 'params'),
+  validate(listMemberRecordsQuerySchema, 'query'),
   c.getByIdRecords,
 );
 
-// FSD-2.24: Tambah riwayat umat
 membersRoutes.post(
   '/:id/records',
   ...authed,
-  requireRole('Admin', 'PHT', 'Pastor'),
+  memberManagers,
+  validate(idParam, 'params'),
+  validate(createMemberRecordSchema, 'body'),
   c.postByIdRecords,
+);
+
+// ============================================================
+// FSD-2.24 EF-4
+// Riwayat tidak boleh diubah atau dihapus.
+// ============================================================
+
+const rejectRecordMutation: RequestHandler = (
+  _req,
+  _res,
+  next,
+) => {
+  next(
+    new AppError(
+      'ERR-AUTH-03',
+      'Riwayat bersifat append-only dan tidak dapat diubah atau dihapus',
+    ),
+  );
+};
+
+// Operasi mutasi terhadap koleksi riwayat.
+membersRoutes.put(
+  '/:id/records',
+  ...authed,
+  memberManagers,
+  rejectRecordMutation,
+);
+
+membersRoutes.patch(
+  '/:id/records',
+  ...authed,
+  memberManagers,
+  rejectRecordMutation,
+);
+
+membersRoutes.delete(
+  '/:id/records',
+  ...authed,
+  memberManagers,
+  rejectRecordMutation,
+);
+
+// Operasi mutasi terhadap satu riwayat.
+membersRoutes.put(
+  '/:id/records/:recordId',
+  ...authed,
+  memberManagers,
+  rejectRecordMutation,
+);
+
+membersRoutes.patch(
+  '/:id/records/:recordId',
+  ...authed,
+  memberManagers,
+  rejectRecordMutation,
+);
+
+membersRoutes.delete(
+  '/:id/records/:recordId',
+  ...authed,
+  memberManagers,
+  rejectRecordMutation,
 );
