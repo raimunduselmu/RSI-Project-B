@@ -18,6 +18,9 @@ import { monthRangeUtc } from '../../lib/time.js';
 import { notifyRoles } from '../../lib/notify.js';
 
 import type { AuthUser } from '../../types/express.js';
+import {
+  publishAnnouncementNow,
+} from '../communications/communications.service.js';
 
 import type {
   CreateLiturgyScheduleInput,
@@ -705,6 +708,7 @@ export async function updateLiturgySchedule(
   );
 }
 
+
 // ============================================================
 // FSD-2.27 MAIN FLOW STEP 5
 // POST /liturgy-schedules/:id/publish
@@ -733,9 +737,7 @@ export async function publishLiturgySchedule(
       }>(
         `
           SELECT status
-
           FROM dbo.periods
-
           WHERE period_id = @period_id
         `,
         {
@@ -761,9 +763,7 @@ export async function publishLiturgySchedule(
       await query(
         `
           UPDATE dbo.liturgy_schedules
-
           SET status = N'TERBIT'
-
           WHERE schedule_id = @schedule_id
             AND status = N'DRAFT'
         `,
@@ -775,6 +775,8 @@ export async function publishLiturgySchedule(
 
       // FSD-2.27: Publikasi otomatis.
       // Integrasi FSD-2.38 menggunakan tabel announcements.
+      const announcementId = randomUUID();
+
       await query(
         `
           INSERT INTO dbo.announcements (
@@ -786,7 +788,6 @@ export async function publishLiturgySchedule(
             publish_at,
             created_by
           )
-
           VALUES (
             @announcement_id,
             @title,
@@ -798,7 +799,7 @@ export async function publishLiturgySchedule(
           )
         `,
         {
-          announcement_id: randomUUID(),
+          announcement_id: announcementId,
           title: `Jadwal Ibadah: ${schedule.title}`,
           message:
             `Jadwal ${schedule.worship_type}: ${schedule.title}. ` +
@@ -811,9 +812,13 @@ export async function publishLiturgySchedule(
       return {
         schedule_id: scheduleId,
         status: 'TERBIT',
+        announcement_id: announcementId,
       };
     },
   );
+
+  // Dijalankan setelah transaksi publikasi berhasil commit.
+  await publishAnnouncementNow(result.announcement_id);
 
   // Notifikasi internal dikirim setelah transaksi berhasil.
   await notifyRoles(
@@ -826,7 +831,10 @@ export async function publishLiturgySchedule(
     },
   );
 
-  return result;
+  return {
+    schedule_id: result.schedule_id,
+    status: result.status,
+  };
 }
 
 // ============================================================

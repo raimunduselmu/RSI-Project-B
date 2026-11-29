@@ -1,23 +1,64 @@
+// FSD-2.21 — Controller notifikasi aplikasi.
+
 import { asyncHandler } from '../../lib/asyncHandler.js';
-import { getPagination } from '../../lib/pagination.js';
 import { ok } from '../../lib/response.js';
+
+import type {
+  ListNotificationQuery,
+} from './notifications.schema.js';
+
 import * as service from './notifications.service.js';
 
-/** GET /  —  Notifikasi aplikasi milik sendiri; meta.unread = jumlah belum dibaca (FSD-2.21) */
+/** GET /notifications — Notifikasi milik pengguna sendiri */
 export const list = asyncHandler(async (req, res) => {
-  const { page, perPage } = getPagination(req);
-  const { rows, total, unread } = await service.listMine(req.user!.id, req.query.unread === 'true', page, perPage);
-  ok(res, rows, undefined, { current_page: page, per_page: perPage, total, last_page: Math.max(1, Math.ceil(total / perPage)), unread });
+  const filters =
+    req.query as unknown as ListNotificationQuery;
+
+  const result = await service.listMine(
+    req.user!.id,
+    filters.unread === 'true',
+    filters.page,
+    filters.per_page,
+  );
+
+  return ok(
+    res,
+    result.rows,
+    undefined,
+    {
+      current_page: filters.page,
+      per_page: filters.per_page,
+      total: result.total,
+      last_page: Math.max(
+        1,
+        Math.ceil(result.total / filters.per_page),
+      ),
+      unread: result.unread,
+    },
+  );
 });
 
-/** PATCH /:id/read  —  Tandai dibaca (FSD-2.21) */
+/** PATCH /notifications/:id/read */
 export const updateByIdRead = asyncHandler(async (req, res) => {
-  await service.markRead(req.params.id, req.user!.id);
-  ok(res, null, 'Notifikasi ditandai dibaca');
+  await service.markRead(
+    req.params.id,
+    req.user!.id,
+  );
+
+  return ok(
+    res,
+    null,
+    'Notifikasi ditandai dibaca',
+  );
 });
 
-/** POST /read-all  —  Tandai semua dibaca (FSD-2.21) */
+/** POST /notifications/read-all */
 export const postReadAll = asyncHandler(async (req, res) => {
   await service.markAllRead(req.user!.id);
-  ok(res, null, 'Semua notifikasi ditandai dibaca');
+
+  return ok(
+    res,
+    null,
+    'Semua notifikasi ditandai dibaca',
+  );
 });
