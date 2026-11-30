@@ -1,7 +1,7 @@
 // SCR-13 Kehilangan & Kerusakan (FSD-2.15) — Template B (form di kiri)
 // Data: GET /incidents · POST /incidents · PATCH /incidents/:id · GET /incidents/responsible-suggestion
 //       GET /assets (pilihan aset di form)
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { TableFormPage } from '@/components/templates';
 import { Alert, Badge, Button, Card, Input, Segmented, Select, Textarea } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
@@ -61,7 +61,7 @@ export default function IncidentList() {
   }, [assetId]);
 
   // ── Langkah 3: kirim form ke backend ──
-  const submit = async (_e: FormEvent) => {
+  const submit = async () => {
     setSaving(true);
     setError(null);
     setSuccess(null);
