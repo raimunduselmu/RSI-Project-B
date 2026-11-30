@@ -22,6 +22,11 @@ import {
   updateMemberStatusSchema,
 } from './members.schema.js';
 
+import {
+  createMemberRecordSchema,
+  listMemberRecordsQuerySchema,
+} from './member-records.schema.js';
+
 export const membersRoutes = Router();
 
 const authed = [
@@ -88,11 +93,6 @@ membersRoutes.patch(
   c.updateById,
 );
 
-// ------------------------------------------------------------
-// PATCH /members/:id/status
-// FSD-2.23 AF-1.
-// ------------------------------------------------------------
-
 membersRoutes.patch(
   '/:id/status',
   ...authed,
@@ -102,16 +102,95 @@ membersRoutes.patch(
   c.updateStatus,
 );
 
-// ------------------------------------------------------------
-// DELETE /members/:id
-// Soft-delete saja.
-// Admin only sesuai TSD.
-// ------------------------------------------------------------
-
+// Soft-delete hanya Admin.
 membersRoutes.delete(
   '/:id',
   ...authed,
   requireRole('Admin'),
   validate(idParam, 'params'),
   c.remove,
+);
+
+// ============================================================
+// FSD-2.24: RIWAYAT UMAT
+// ============================================================
+
+membersRoutes.get(
+  '/:id/records',
+  ...authed,
+  memberManagers,
+  validate(idParam, 'params'),
+  validate(listMemberRecordsQuerySchema, 'query'),
+  c.getByIdRecords,
+);
+
+membersRoutes.post(
+  '/:id/records',
+  ...authed,
+  memberManagers,
+  validate(idParam, 'params'),
+  validate(createMemberRecordSchema, 'body'),
+  c.postByIdRecords,
+);
+
+// ============================================================
+// FSD-2.24 EF-4
+// Riwayat tidak boleh diubah atau dihapus.
+// ============================================================
+
+const rejectRecordMutation: RequestHandler = (
+  _req,
+  _res,
+  next,
+) => {
+  next(
+    new AppError(
+      'ERR-AUTH-03',
+      'Riwayat bersifat append-only dan tidak dapat diubah atau dihapus',
+    ),
+  );
+};
+
+// Operasi mutasi terhadap koleksi riwayat.
+membersRoutes.put(
+  '/:id/records',
+  ...authed,
+  memberManagers,
+  rejectRecordMutation,
+);
+
+membersRoutes.patch(
+  '/:id/records',
+  ...authed,
+  memberManagers,
+  rejectRecordMutation,
+);
+
+membersRoutes.delete(
+  '/:id/records',
+  ...authed,
+  memberManagers,
+  rejectRecordMutation,
+);
+
+// Operasi mutasi terhadap satu riwayat.
+membersRoutes.put(
+  '/:id/records/:recordId',
+  ...authed,
+  memberManagers,
+  rejectRecordMutation,
+);
+
+membersRoutes.patch(
+  '/:id/records/:recordId',
+  ...authed,
+  memberManagers,
+  rejectRecordMutation,
+);
+
+membersRoutes.delete(
+  '/:id/records/:recordId',
+  ...authed,
+  memberManagers,
+  rejectRecordMutation,
 );

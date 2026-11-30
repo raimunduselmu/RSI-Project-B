@@ -114,6 +114,10 @@ export async function listMembers(
         @entry_year IS NULL
         OR m.entry_year = @entry_year
       )
+      AND (
+        @entry_year IS NULL
+        OR entry_year = @entry_year
+      )
   `;
 
   const [countRows, dataRows] = await Promise.all([

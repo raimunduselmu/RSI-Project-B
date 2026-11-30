@@ -1,75 +1,874 @@
-// SCR-14 Pemeriksaan Fisik Inventaris (FSD-2.17) — Template A
-import { useState } from 'react';
-import { TablePage } from '@/components/templates';
-import { Button, Input, StatCard } from '@/components/ui';
 
-interface Item {
-  code: string;
-  name: string;
-  sysLoc: string;
-  found: boolean;
-  loc: string;
-  cond: string;
+// SCR-14 Pemeriksaan Fisik Inventaris (FSD-2.17) — Integrasi Backend
+
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Card } from '@/components/ui/Card';
+import { PageHeader } from '@/components/shared/PageHeader';
+import { api } from '@/lib/api';
+
+type AssetCondition = 'BAIK' | 'RUSAK_RINGAN' | 'RUSAK_BERAT';
+type ItemState = 'BELUM' | 'DITEMUKAN' | 'TIDAK_DITEMUKAN';
+
+interface StocktakePeriod {
+  period_id: string;
+  period_name: string;
+  start_date: string;
+  end_date: string | null;
+  status: string;
+  closed_at?: string | null;
+  created_by_name?: string | null;
+  total_items: number;
+  ditemukan: number;
+  tidak_ditemukan: number;
+  belum_diperiksa: number;
 }
 
-// TODO: ganti dengan useFetch<Item[]>('/stocktakes/:id/items')
-const INIT: Item[] = [
-  { code: 'MUSI-120326', name: 'Keyboard Yamaha PSR', sysLoc: 'Aula', found: true, loc: 'Aula', cond: 'BAIK' },
-  { code: 'PERA-190626', name: 'Kursi Lipat (30)', sysLoc: 'Aula', found: true, loc: 'Gudang', cond: 'BAIK' },
-  { code: 'ELEC-150925', name: 'Speaker Aktif JBL', sysLoc: 'Ruang Sound', found: false, loc: '', cond: '' },
-];
+interface StocktakeItem {
+  item_id: string;
+  asset_id: string;
+  asset_code: string;
+  asset_name: string;
+  category_name: string;
+  recorded_location: string | null;
+  recorded_condition: AssetCondition;
+  asset_status: string;
+  found: boolean | null;
+  actual_location: string | null;
+  actual_condition: AssetCondition | null;
+  note: string | null;
+  checked_at: string | null;
+  checked_by_name: string | null;
+  has_difference: boolean | number;
+}
+
+interface ItemDraft {
+  found: '' | 'true' | 'false';
+  actual_location: string;
+  actual_condition: '' | AssetCondition;
+  note: string;
+}
+
+const today = () => {
+  const date = new Date();
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
+function formatDate(value: string | null | undefined) {
+  if (!value) return '-';
+
+  const datePart = value.slice(0, 10);
+  const date = new Date(`${datePart}T00:00:00`);
+
+  if (Number.isNaN(date.getTime())) return value;
+
+  return new Intl.DateTimeFormat('id-ID', {
+    dateStyle: 'medium',
+  }).format(date);
+}
+
+function getErrorMessage(error: unknown, fallback: string) {
+  return error instanceof Error ? error.message : fallback;
+}
+
+function createDraft(item: StocktakeItem): ItemDraft {
+  return {
+    found:
+      item.found === null
+        ? ''
+        : item.found
+          ? 'true'
+          : 'false',
+    actual_location: item.actual_location ?? item.recorded_location ?? '',
+    actual_condition: item.actual_condition ?? item.recorded_condition ?? '',
+    note: item.note ?? '',
+  };
+}
 
 export default function StocktakeList() {
-  const [items, setItems] = useState(INIT);
-  const set = (code: string, patch: Partial<Item>) => setItems((xs) => xs.map((x) => (x.code === code ? { ...x, ...patch } : x)));
+  const [stocktakes, setStocktakes] = useState<StocktakePeriod[]>([]);
+  const [items, setItems] = useState<StocktakeItem[]>([]);
+  const [activeId, setActiveId] = useState('');
+  const [periodName, setPeriodName] = useState('');
+  const [periodDate, setPeriodDate] = useState(today());
+  const [search, setSearch] = useState('');
+  const [itemState, setItemState] = useState<ItemState | ''>('');
+  const [drafts, setDrafts] = useState<Record<string, ItemDraft>>({});
+  const [loading, setLoading] = useState(true);
+  const [loadingItems, setLoadingItems] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [savingItemId, setSavingItemId] = useState('');
+  const [savingNoteId, setSavingNoteId] = useState('');
+  const [closing, setClosing] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [showForm, setShowForm] = useState(false);
+
+  const activeStocktake = stocktakes.find(
+    (period) => period.period_id === activeId,
+  );
+
+  const loadPeriods = useCallback(async () => {
+    const result = await api.get<StocktakePeriod[]>('/stocktakes');
+    setStocktakes(result);
+    return result;
+  }, []);
+
+  const loadItems = useCallback(async () => {
+    if (!activeId) {
+      setItems([]);
+      return;
+    }
+
+    setLoadingItems(true);
+
+    try {
+      const params = new URLSearchParams({
+        page: '1',
+        per_page: '100',
+      });
+
+      if (search.trim()) params.set('q', search.trim());
+      if (itemState) params.set('state', itemState);
+
+      const result = await api.page<StocktakeItem>(
+        `/stocktakes/${activeId}/items?${params.toString()}`,
+      );
+
+      setItems(result.data);
+      setDrafts(
+        Object.fromEntries(
+          result.data.map((item) => [item.item_id, createDraft(item)]),
+        ),
+      );
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, 'Gagal mengambil daftar aset periode.'));
+    } finally {
+      setLoadingItems(false);
+    }
+  }, [activeId, itemState, search]);
+
+  useEffect(() => {
+    let mounted = true;
+
+    async function initialize() {
+      setLoading(true);
+      setError('');
+
+      try {
+        const result = await api.get<StocktakePeriod[]>('/stocktakes');
+
+        if (mounted) {
+          setStocktakes(result);
+
+          const openPeriod = result.find(
+            (period) => period.status === 'TERBUKA',
+          );
+
+          if (openPeriod) setActiveId(openPeriod.period_id);
+        }
+      } catch (err: unknown) {
+        if (mounted) {
+          setError(getErrorMessage(err, 'Gagal mengambil daftar periode.'));
+        }
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    }
+
+    void initialize();
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (activeId) void loadItems();
+    else setItems([]);
+  }, [activeId, loadItems]);
+
+  const totalAssets = useMemo(
+    () =>
+      stocktakes.reduce(
+        (total, period) => Math.max(total, Number(period.total_items) || 0),
+        0,
+      ),
+    [stocktakes],
+  );
+
+  const totalCompleted =
+    Number(activeStocktake?.ditemukan ?? 0) +
+    Number(activeStocktake?.tidak_ditemukan ?? 0);
+
+  function updateDraft(
+    itemId: string,
+    field: keyof ItemDraft,
+    value: string,
+  ) {
+    setDrafts((current) => ({
+      ...current,
+      [itemId]: {
+        ...(current[itemId] ?? {
+          found: '',
+          actual_location: '',
+          actual_condition: '',
+          note: '',
+        }),
+        [field]: value,
+      },
+    }));
+  }
+
+  async function handleCreate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError('');
+    setNotice('');
+
+    if (periodName.trim().length < 3) {
+      setError('Nama periode minimal 3 karakter.');
+      return;
+    }
+
+    setSubmitting(true);
+
+    try {
+      const created = await api.post<StocktakePeriod>('/stocktakes', {
+        period_name: periodName.trim(),
+        start_date: periodDate || undefined,
+      });
+
+      await loadPeriods();
+      setActiveId(created.period_id);
+      setPeriodName('');
+      setPeriodDate(today());
+      setShowForm(false);
+      setSearch('');
+      setItemState('');
+      setNotice('Periode Stock Opname berhasil dibuat. Seluruh aset aktif telah dimasukkan otomatis.');
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, 'Gagal membuat periode Stock Opname.'));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function saveCheck(item: StocktakeItem) {
+    const draft = drafts[item.item_id];
+
+    if (!draft || draft.found === '') {
+      setError('Pilih terlebih dahulu apakah aset ditemukan atau tidak.');
+      return;
+    }
+
+    if (draft.found === 'false' && !draft.note.trim()) {
+      setError('Aset yang tidak ditemukan wajib diberi catatan.');
+      return;
+    }
+
+    setError('');
+    setNotice('');
+    setSavingItemId(item.item_id);
+
+    try {
+      await api.patch(
+        `/stocktakes/${activeId}/items/${item.item_id}`,
+        {
+          found: draft.found === 'true',
+          actual_location:
+            draft.found === 'true'
+              ? draft.actual_location.trim() || undefined
+              : undefined,
+          actual_condition:
+            draft.found === 'true'
+              ? draft.actual_condition || undefined
+              : undefined,
+          note: draft.note.trim() || undefined,
+        },
+      );
+
+      await loadItems();
+      await loadPeriods();
+      setNotice(`Hasil pemeriksaan ${item.asset_code} berhasil disimpan.`);
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, 'Gagal menyimpan hasil pemeriksaan.'));
+    } finally {
+      setSavingItemId('');
+    }
+  }
+
+  async function saveNote(item: StocktakeItem) {
+    const note = drafts[item.item_id]?.note.trim() ?? '';
+
+    if (note.length < 3) {
+      setError('Catatan minimal 3 karakter.');
+      return;
+    }
+
+    setError('');
+    setNotice('');
+    setSavingNoteId(item.item_id);
+
+    try {
+      await api.patch(
+        `/stocktakes/${activeId}/items/${item.item_id}/note`,
+        { note },
+      );
+
+      await loadItems();
+      await loadPeriods();
+      setNotice(`Catatan untuk ${item.asset_code} berhasil disimpan.`);
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, 'Gagal menyimpan catatan aset.'));
+    } finally {
+      setSavingNoteId('');
+    }
+  }
+
+  async function closeStocktake() {
+    if (!activeStocktake || activeStocktake.status !== 'TERBUKA') return;
+
+    const confirmed = window.confirm(
+      'Tutup periode Stock Opname ini? Setelah ditutup, hasil pemeriksaan tidak dapat diubah.',
+    );
+
+    if (!confirmed) return;
+
+    setError('');
+    setNotice('');
+    setClosing(true);
+
+    try {
+      await api.post(`/stocktakes/${activeId}/close`, {});
+      await loadPeriods();
+      await loadItems();
+      setNotice('Periode Stock Opname berhasil ditutup.');
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, 'Gagal menutup periode Stock Opname.'));
+    } finally {
+      setClosing(false);
+    }
+  }
+
+  const isOpen = activeStocktake?.status === 'TERBUKA';
+  const progress = activeStocktake?.total_items
+    ? Math.min(
+        100,
+        (totalCompleted / Number(activeStocktake.total_items)) * 100,
+      )
+    : 0;
 
   return (
-    <TablePage<Item>
-      code="SCR-14"
-      eyebrow="Sarana Prasarana"
-      title="Pemeriksaan Fisik Inventaris"
-      subtitle="Bandingkan data sistem dengan kondisi fisik."
-      actions={<Button variant="danger" icon="check">Tutup Periode</Button>}
-      topSlot={
-        <div className="grid gap-4 md:grid-cols-4">
-          <div className="glass p-5">
-            <Input no={1} label="Nama Periode" required defaultValue="Stock Opname Semester Ganjil 2026" />
-          </div>
-          <StatCard label="Diperiksa" value="168 / 214" tone="brand" />
-          <StatCard label="Tidak Ditemukan" value={3} tone="ember" />
-          <StatCard label="Kondisi Berubah" value={7} tone="amber" />
+    <div className="space-y-6">
+      <PageHeader
+        title="Stock Opname"
+        subtitle="Pemeriksaan dan pencatatan kondisi fisik aset inventaris."
+        code="SCR-14"
+        actions={
+          <button
+            type="button"
+            disabled={stocktakes.some((period) => period.status === 'TERBUKA')}
+            onClick={() => {
+              setShowForm((value) => !value);
+              setError('');
+              setNotice('');
+            }}
+            className="rounded-lg bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {showForm ? 'Tutup Form' : '+ Buat Periode'}
+          </button>
+        }
+      />
+
+      {stocktakes.some((period) => period.status === 'TERBUKA') && (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+          Masih ada periode yang berlangsung. Selesaikan atau tutup periode tersebut sebelum membuat periode baru.
         </div>
-      }
-      cardTitle="Item Pemeriksaan"
-      cardActions={<input className="field !w-48 !py-1.5" placeholder="Cari kode unik…" />}
-      rows={items}
-      rowKey={(i) => i.code}
-      columns={[
-        { header: 'Kode', cell: (i) => <span className="whitespace-nowrap font-mono text-[12.5px] text-brand-700">{i.code}</span> },
-        { header: 'Aset', cell: (i) => <span className="font-medium text-ink">{i.name}</span> },
-        { header: 'Lokasi Sistem', cell: (i) => i.sysLoc },
-        {
-          header: 'Ditemukan',
-          cell: (i) => (
-            <label className="inline-flex items-center gap-2 text-sm">
-              <input type="checkbox" className="check" checked={i.found} onChange={(e) => set(i.code, { found: e.target.checked })} />
-              {i.found ? 'Ya' : 'Tidak'}
-            </label>
-          ),
-        },
-        { header: 'Lokasi Aktual', cell: (i) => <input className="field !py-1.5" disabled={!i.found} value={i.loc} onChange={(e) => set(i.code, { loc: e.target.value })} /> },
-        {
-          header: 'Kondisi Aktual',
-          cell: (i) => (
-            <select className="field !py-1.5" disabled={!i.found} value={i.cond} onChange={(e) => set(i.code, { cond: e.target.value })}>
-              <option value="">—</option>
-              <option>BAIK</option>
-              <option>RUSAK_RINGAN</option>
-              <option>RUSAK_BERAT</option>
-            </select>
-          ),
-        },
-      ]}
-    />
+      )}
+
+      {notice && (
+        <div
+          role="status"
+          className="rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-800"
+        >
+          {notice}
+        </div>
+      )}
+
+      {error && (
+        <div
+          role="alert"
+          className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+        >
+          {error}
+        </div>
+      )}
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Card>
+          <p className="text-sm text-stone-500">Jumlah Periode</p>
+          <p className="mt-2 text-2xl font-bold text-stone-800">
+            {loading ? '...' : stocktakes.length}
+          </p>
+        </Card>
+
+        <Card>
+          <p className="text-sm text-stone-500">Total Aset Periode</p>
+          <p className="mt-2 text-2xl font-bold text-brand-700">
+            {loading ? '...' : activeStocktake?.total_items ?? totalAssets}
+          </p>
+        </Card>
+
+        <Card>
+          <p className="text-sm text-stone-500">Aset Sudah Diperiksa</p>
+          <p className="mt-2 text-2xl font-bold text-green-700">
+            {activeStocktake
+              ? `${totalCompleted}/${activeStocktake.total_items}`
+              : '0'}
+          </p>
+        </Card>
+      </div>
+
+      {showForm && (
+        <Card title="Buat Periode Stock Opname">
+          <form onSubmit={handleCreate} className="space-y-4">
+            <div className="grid gap-4 md:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="period-name"
+                  className="mb-1 block text-sm font-medium text-stone-700"
+                >
+                  Nama Periode
+                </label>
+                <input
+                  id="period-name"
+                  value={periodName}
+                  onChange={(event) => setPeriodName(event.target.value)}
+                  placeholder="Contoh: Stock Opname Semester Ganjil 2026"
+                  maxLength={150}
+                  minLength={3}
+                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-brand-600"
+                  required
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="period-date"
+                  className="mb-1 block text-sm font-medium text-stone-700"
+                >
+                  Tanggal Pemeriksaan
+                </label>
+                <input
+                  id="period-date"
+                  type="date"
+                  value={periodDate}
+                  onChange={(event) => setPeriodDate(event.target.value)}
+                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-brand-600"
+                />
+              </div>
+            </div>
+
+            <p className="text-sm text-stone-500">
+              Setelah periode dibuat, backend otomatis memasukkan seluruh aset aktif ke daftar pemeriksaan. Kamu tidak perlu memilih aset satu per satu.
+            </p>
+
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowForm(false)}
+                className="rounded-lg border border-stone-300 px-4 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50"
+              >
+                Batal
+              </button>
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="rounded-lg bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-800 disabled:opacity-50"
+              >
+                {submitting ? 'Menyimpan...' : 'Buat Periode'}
+              </button>
+            </div>
+          </form>
+        </Card>
+      )}
+
+      <Card title="Daftar Periode Stock Opname">
+        {loading ? (
+          <p className="py-8 text-center text-sm text-stone-500">
+            Memuat daftar periode...
+          </p>
+        ) : stocktakes.length === 0 ? (
+          <p className="py-8 text-center text-sm text-stone-500">
+            Belum ada periode Stock Opname.
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-stone-200 text-sm">
+              <thead className="bg-brand-50">
+                <tr>
+                  <th className="px-4 py-3 text-left font-semibold text-brand-900">Nama Periode</th>
+                  <th className="px-4 py-3 text-left font-semibold text-brand-900">Tanggal</th>
+                  <th className="px-4 py-3 text-left font-semibold text-brand-900">Jumlah Aset</th>
+                  <th className="px-4 py-3 text-left font-semibold text-brand-900">Progres</th>
+                  <th className="px-4 py-3 text-left font-semibold text-brand-900">Status</th>
+                  <th className="px-4 py-3 text-left font-semibold text-brand-900">Aksi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-stone-100">
+                {stocktakes.map((period) => (
+                  <tr key={period.period_id} className="hover:bg-stone-50">
+                    <td className="px-4 py-3 font-medium text-stone-800">
+                      {period.period_name}
+                    </td>
+                    <td className="px-4 py-3 text-stone-600">
+                      {formatDate(period.start_date)}
+                    </td>
+                    <td className="px-4 py-3 text-stone-600">
+                      {period.total_items} aset
+                    </td>
+                    <td className="px-4 py-3 text-stone-600">
+                      {Number(period.ditemukan) + Number(period.tidak_ditemukan)} / {period.total_items}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={`rounded-full px-2.5 py-1 text-xs font-medium ${
+                          period.status === 'TERBUKA'
+                            ? 'bg-amber-100 text-amber-800'
+                            : 'bg-green-100 text-green-800'
+                        }`}
+                      >
+                        {period.status === 'TERBUKA' ? 'Berlangsung' : 'Selesai'}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveId(period.period_id);
+                          setSearch('');
+                          setItemState('');
+                          setError('');
+                          setNotice('');
+                        }}
+                        className="font-medium text-brand-700 hover:text-brand-900"
+                      >
+                        Lihat Pemeriksaan
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+
+      {activeStocktake && (
+        <Card
+          title={`Pemeriksaan: ${activeStocktake.period_name}`}
+          actions={
+            <button
+              type="button"
+              onClick={() => setActiveId('')}
+              className="text-sm text-stone-500 hover:text-stone-800"
+            >
+              Tutup
+            </button>
+          }
+        >
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-sm text-stone-600">
+                {totalCompleted} dari {activeStocktake.total_items} aset sudah diperiksa.
+              </p>
+              <p className="mt-1 text-xs text-stone-500">
+                {activeStocktake.belum_diperiksa} aset belum memiliki hasil pemeriksaan.
+              </p>
+            </div>
+
+            {isOpen && (
+              <button
+                type="button"
+                onClick={closeStocktake}
+                disabled={closing}
+                className="rounded-lg bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-800 disabled:opacity-50"
+              >
+                {closing ? 'Menutup...' : 'Tutup Periode'}
+              </button>
+            )}
+          </div>
+
+          <div className="mb-4 h-2 overflow-hidden rounded-full bg-stone-100">
+            <div
+              className="h-full rounded-full bg-green-600 transition-all"
+              style={{ width: `${progress}%` }}
+            />
+          </div>
+
+          <div className="mb-4 grid gap-3 sm:grid-cols-3">
+            <div className="rounded-lg bg-green-50 p-3">
+              <p className="text-xs text-green-700">Ditemukan</p>
+              <p className="mt-1 text-lg font-semibold text-green-800">
+                {activeStocktake.ditemukan}
+              </p>
+            </div>
+            <div className="rounded-lg bg-red-50 p-3">
+              <p className="text-xs text-red-700">Tidak Ditemukan</p>
+              <p className="mt-1 text-lg font-semibold text-red-800">
+                {activeStocktake.tidak_ditemukan}
+              </p>
+            </div>
+            <div className="rounded-lg bg-amber-50 p-3">
+              <p className="text-xs text-amber-700">Belum Diperiksa</p>
+              <p className="mt-1 text-lg font-semibold text-amber-800">
+                {activeStocktake.belum_diperiksa}
+              </p>
+            </div>
+          </div>
+
+          <div className="mb-4 grid gap-3 md:grid-cols-2">
+            <div>
+              <label
+                htmlFor="stocktake-search"
+                className="mb-1 block text-sm font-medium text-stone-700"
+              >
+                Cari Aset
+              </label>
+              <input
+                id="stocktake-search"
+                type="search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Cari kode atau nama aset..."
+                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-brand-600"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="stocktake-state"
+                className="mb-1 block text-sm font-medium text-stone-700"
+              >
+                Filter Pemeriksaan
+              </label>
+              <select
+                id="stocktake-state"
+                value={itemState}
+                onChange={(event) =>
+                  setItemState(event.target.value as ItemState | '')
+                }
+                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-brand-600"
+              >
+                <option value="">Semua Status</option>
+                <option value="BELUM">Belum Diperiksa</option>
+                <option value="DITEMUKAN">Ditemukan</option>
+                <option value="TIDAK_DITEMUKAN">Tidak Ditemukan</option>
+              </select>
+            </div>
+          </div>
+
+          {loadingItems ? (
+            <p className="py-8 text-center text-sm text-stone-500">
+              Memuat daftar aset...
+            </p>
+          ) : items.length === 0 ? (
+            <p className="py-8 text-center text-sm text-stone-500">
+              Tidak ada aset yang sesuai dengan pencarian atau filter.
+            </p>
+          ) : (
+            <div className="space-y-4">
+              {items.map((item) => {
+                const draft = drafts[item.item_id] ?? createDraft(item);
+                const isSaving = savingItemId === item.item_id;
+                const isSavingNote = savingNoteId === item.item_id;
+
+                return (
+                  <div
+                    key={item.item_id}
+                    className="rounded-lg border border-stone-200 p-4"
+                  >
+                    <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <p className="font-semibold text-stone-800">
+                          {item.asset_name}
+                        </p>
+                        <p className="text-xs text-stone-500">
+                          {item.asset_code} · {item.category_name}
+                        </p>
+                        <p className="mt-1 text-xs text-stone-500">
+                          Lokasi tercatat: {item.recorded_location || 'Belum diisi'}
+                        </p>
+                        <p className="text-xs text-stone-500">
+                          Kondisi tercatat: {item.recorded_condition || '-'}
+                        </p>
+                      </div>
+
+                      <span
+                        className={`rounded-full px-2.5 py-1 text-xs font-medium ${
+                          item.found === true
+                            ? 'bg-green-100 text-green-800'
+                            : item.found === false
+                              ? 'bg-red-100 text-red-800'
+                              : item.note
+                                ? 'bg-blue-100 text-blue-800'
+                                : 'bg-amber-100 text-amber-800'
+                        }`}
+                      >
+                        {item.found === true
+                          ? 'Ditemukan'
+                          : item.found === false
+                            ? 'Tidak Ditemukan'
+                            : item.note
+                              ? 'Diberi Catatan'
+                              : 'Belum Diperiksa'}
+                      </span>
+                    </div>
+
+                    {item.has_difference ? (
+                      <p className="mb-3 rounded-md bg-amber-50 p-2 text-xs text-amber-800">
+                        Terdapat perbedaan antara data aset dan hasil pemeriksaan fisik.
+                      </p>
+                    ) : null}
+
+                    {item.checked_by_name && (
+                      <p className="mb-3 text-xs text-stone-500">
+                        Diperiksa oleh {item.checked_by_name}
+                        {item.checked_at
+                          ? ` · ${formatDate(item.checked_at)}`
+                          : ''}
+                      </p>
+                    )}
+
+                    {isOpen && (
+                      <div className="grid gap-3 md:grid-cols-2">
+                        <div>
+                          <label
+                            htmlFor={`found-${item.item_id}`}
+                            className="mb-1 block text-xs font-medium text-stone-700"
+                          >
+                            Hasil Pemeriksaan
+                          </label>
+                          <select
+                            id={`found-${item.item_id}`}
+                            value={draft.found}
+                            onChange={(event) =>
+                              updateDraft(item.item_id, 'found', event.target.value)
+                            }
+                            className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                          >
+                            <option value="">Pilih hasil</option>
+                            <option value="true">Aset Ditemukan</option>
+                            <option value="false">Aset Tidak Ditemukan</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label
+                            htmlFor={`location-${item.item_id}`}
+                            className="mb-1 block text-xs font-medium text-stone-700"
+                          >
+                            Lokasi Aktual
+                          </label>
+                          <input
+                            id={`location-${item.item_id}`}
+                            value={draft.actual_location}
+                            onChange={(event) =>
+                              updateDraft(item.item_id, 'actual_location', event.target.value)
+                            }
+                            maxLength={100}
+                            disabled={draft.found === 'false'}
+                            placeholder="Lokasi aset saat diperiksa"
+                            className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm disabled:bg-stone-100"
+                          />
+                        </div>
+
+                        <div>
+                          <label
+                            htmlFor={`condition-${item.item_id}`}
+                            className="mb-1 block text-xs font-medium text-stone-700"
+                          >
+                            Kondisi Aktual
+                          </label>
+                          <select
+                            id={`condition-${item.item_id}`}
+                            value={draft.actual_condition}
+                            onChange={(event) =>
+                              updateDraft(item.item_id, 'actual_condition', event.target.value)
+                            }
+                            disabled={draft.found === 'false'}
+                            className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm disabled:bg-stone-100"
+                          >
+                            <option value="">Sama dengan kondisi tercatat</option>
+                            <option value="BAIK">Baik</option>
+                            <option value="RUSAK_RINGAN">Rusak Ringan</option>
+                            <option value="RUSAK_BERAT">Rusak Berat</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label
+                            htmlFor={`note-${item.item_id}`}
+                            className="mb-1 block text-xs font-medium text-stone-700"
+                          >
+                            Catatan
+                          </label>
+                          <input
+                            id={`note-${item.item_id}`}
+                            value={draft.note}
+                            onChange={(event) =>
+                              updateDraft(item.item_id, 'note', event.target.value)
+                            }
+                            maxLength={1000}
+                            placeholder="Catatan hasil pemeriksaan..."
+                            className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {item.note && !isOpen && (
+                      <p className="mt-2 text-sm text-stone-600">
+                        Catatan: {item.note}
+                      </p>
+                    )}
+
+                    {isOpen && (
+                      <div className="mt-3 flex flex-wrap justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => saveNote(item)}
+                          disabled={isSavingNote || draft.note.trim().length < 3}
+                          className="rounded-lg border border-stone-300 px-3 py-2 text-xs font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-50"
+                        >
+                          {isSavingNote ? 'Menyimpan...' : 'Simpan Catatan Saja'}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => saveCheck(item)}
+                          disabled={isSaving || !draft.found}
+                          className="rounded-lg bg-brand-700 px-3 py-2 text-xs font-semibold text-white hover:bg-brand-800 disabled:opacity-50"
+                        >
+                          {isSaving ? 'Menyimpan...' : 'Simpan Hasil Pemeriksaan'}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {!isOpen && (
+            <p className="mt-4 rounded-lg bg-stone-100 p-3 text-sm text-stone-600">
+              Periode ini sudah ditutup. Hasil pemeriksaan hanya dapat dilihat dan tidak bisa diubah.
+            </p>
+          )}
+        </Card>
+      )}
+    </div>
   );
 }
