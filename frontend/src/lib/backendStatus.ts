@@ -7,9 +7,7 @@
 
 export const PENDING_BACKEND: { path: string; endpoint: string; publicOnly?: boolean }[] = [
   { path: '/dashboard/overview', endpoint: 'GET /dashboard' },
-  { path: '/notifications', endpoint: 'GET /notifications' },
   { path: '/usage/report', endpoint: 'POST /usage-reports' },
-  { path: '/incidents', endpoint: 'GET/POST /incidents' },
   { path: '/reports', endpoint: 'GET /dashboard/export' },
   { path: '/committees', endpoint: 'GET/POST /events' },
   { path: '/stocktake', endpoint: 'GET/POST /stocktakes' },
