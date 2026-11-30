@@ -33,7 +33,6 @@ export const PENDING_BACKEND: { path: string; endpoint: string; publicOnly?: boo
   { path: '/documents', endpoint: 'GET/POST /documents' },
   { path: '/admin/workflows', endpoint: 'GET /workflows' },
   { path: '/admin/users', endpoint: 'GET/POST /users' },
-  { path: '/admin/settings', endpoint: 'GET/PATCH /settings' },
   { path: '/pastoral/intentions', endpoint: 'GET/POST /mass-intentions' },
   { path: '/pastoral/care', endpoint: 'GET/POST /pastoral-cares' },
   { path: '/transparansi', endpoint: 'GET /public/donor-transparency', publicOnly: true },
