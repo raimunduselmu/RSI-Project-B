@@ -3,6 +3,7 @@
 // Perluasan dari TSD pada cash_transactions: status (alur over-budget FSD-2.33 AF-1), description, created_by, created_at.
 // event_id belum diberi FK karena tabel events dibuat di modul Kegiatan.
 // TODO (Andra, FSD-2.32): donors, donations
+// didefinisikan di ./donations.ts.
 import { sql } from 'drizzle-orm';
 import { datetime2, int, mssqlTable, nvarchar } from 'drizzle-orm/mssql-core';
 import { dateOnly, money, uniqueidentifier } from './_types.js';
