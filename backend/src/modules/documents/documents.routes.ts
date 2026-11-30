@@ -1,12 +1,103 @@
+
+/**
+ * FSD-2.40 — Routes Dokumen & Arsip.
+ *
+ * RBAC:
+ * Admin, Sarpras, PHT, Liturgi, Bendahara, Pastor.
+ *
+ * Admin selalu lolos requireRole proyek.
+ * Umat dan Tamu tidak memiliki akses.
+ *
+ * TSD 3.2:
+ * Kategori dipasang pada /document-categories.
+ * Dokumen dipasang pada /documents.
+ */
+
 import { Router } from 'express';
+
 import { requireAuth } from '../../middleware/auth.js';
 import { enforcePasswordChange } from '../../middleware/mustChangePassword.js';
+import { requireRole } from '../../middleware/requireRole.js';
+import { validate } from '../../middleware/validate.js';
+
+import { documentUpload } from './documents.upload.js';
+
 import * as c from './documents.controller.js';
 
-export const documentsRoutes = Router();
-const authed = [requireAuth, enforcePasswordChange];
+import {
+  idParam,
+  listDocumentsQuerySchema,
+  createDocumentSchema,
+  downloadDocumentQuerySchema,
+} from './documents.schema.js';
 
-// Route statis ditulis sebelum route berparameter (/:id)
-documentsRoutes.get('/', ...authed, c.list); // FSD-2.38
-documentsRoutes.post('/', ...authed, c.create); // FSD-2.38
-documentsRoutes.get('/:id/download', ...authed, c.getByIdDownload); // FSD-2.38
+const authed = [
+  requireAuth,
+  enforcePasswordChange,
+  requireRole(
+    'Sarpras',
+    'PHT',
+    'Liturgi',
+    'Bendahara',
+    'Pastor',
+  ),
+];
+
+/**
+ * GET /api/v1/document-categories
+ */
+export const documentCategoriesRoutes = Router();
+
+documentCategoriesRoutes.get(
+  '/',
+  ...authed,
+  c.categories,
+);
+
+/**
+ * /api/v1/documents
+ */
+export const documentsRoutes = Router();
+
+// GET /documents
+documentsRoutes.get(
+  '/',
+  ...authed,
+  validate(listDocumentsQuerySchema, 'query'),
+  c.list,
+);
+
+// POST /documents
+documentsRoutes.post(
+  '/',
+  ...authed,
+  documentUpload,
+  validate(createDocumentSchema, 'body'),
+  c.create,
+);
+
+// POST /documents/:id/versions
+documentsRoutes.post(
+  '/:id/versions',
+  ...authed,
+  validate(idParam, 'params'),
+  documentUpload,
+  c.createVersion,
+);
+
+// GET /documents/:id/download
+documentsRoutes.get(
+  '/:id/download',
+  ...authed,
+  validate(idParam, 'params'),
+  validate(downloadDocumentQuerySchema, 'query'),
+  c.download,
+);
+
+// GET /documents/:id
+documentsRoutes.get(
+  '/:id',
+  ...authed,
+  validate(idParam, 'params'),
+  c.detail,
+);

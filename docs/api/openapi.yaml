@@ -2128,3 +2128,214 @@ components:
           description: Tidak memiliki hak akses.
         '404':
           description: Data umat tidak ditemukan.
+paths:
+  /document-categories:
+    get:
+      tags:
+        - Documents
+      summary: Daftar kategori dokumen
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Kategori dokumen berhasil diperoleh
+        "401":
+          description: Belum login
+        "403":
+          description: Role tidak memiliki akses
+
+  /documents:
+    get:
+      tags:
+        - Documents
+      summary: Cari dan daftar dokumen arsip
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: q
+          schema:
+            type: string
+            maxLength: 100
+        - in: query
+          name: category_id
+          schema:
+            type: integer
+        - in: query
+          name: event_id
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: period_id
+          schema:
+            type: integer
+        - in: query
+          name: classification
+          schema:
+            type: string
+            enum: [UMUM, INTERNAL, RAHASIA]
+        - in: query
+          name: page
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - in: query
+          name: per_page
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 15
+      responses:
+        "200":
+          description: Daftar dokumen dan metadata pagination
+        "401":
+          description: Belum login
+        "403":
+          description: Role tidak memiliki akses
+
+    post:
+      tags:
+        - Documents
+      summary: Unggah dokumen versi pertama
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+                - title
+                - category_id
+                - classification
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: PDF/JPG/PNG/DOCX maksimal 10 MB
+                title:
+                  type: string
+                  maxLength: 150
+                category_id:
+                  type: integer
+                document_no:
+                  type: string
+                  maxLength: 100
+                document_date:
+                  type: string
+                  format: date
+                event_id:
+                  type: string
+                  format: uuid
+                  nullable: true
+                period_id:
+                  type: integer
+                  nullable: true
+                classification:
+                  type: string
+                  enum: [UMUM, INTERNAL, RAHASIA]
+                allowed_roles:
+                  type: string
+                  description: JSON array role, wajib untuk RAHASIA
+                  example: '["PHT","Pastor"]'
+      responses:
+        "201":
+          description: Dokumen dan versi pertama berhasil dibuat
+        "422":
+          description: Validasi metadata atau file gagal
+        "403":
+          description: Role tidak memiliki akses
+
+  /documents/{id}:
+    get:
+      tags:
+        - Documents
+      summary: Detail dokumen dan riwayat versi
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Detail dokumen dan daftar versi
+        "404":
+          description: Dokumen tidak ditemukan atau tidak dapat diakses
+
+  /documents/{id}/versions:
+    post:
+      tags:
+        - Documents
+      summary: Unggah versi baru dokumen
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: PDF/JPG/PNG/DOCX maksimal 10 MB
+      responses:
+        "201":
+          description: Versi baru berhasil disimpan
+        "404":
+          description: Dokumen tidak ditemukan atau tidak dapat diakses
+        "409":
+          description: Dokumen terkait periode ARSIP tidak dapat diubah
+
+  /documents/{id}/download:
+    get:
+      tags:
+        - Documents
+      summary: Unduh versi dokumen
+      description: Tanpa version_no, sistem mengunduh versi terbaru.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: version_no
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: File dokumen
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "404":
+          description: Dokumen atau versi tidak ditemukan
+        "403":
+          description: Role tidak memiliki akses

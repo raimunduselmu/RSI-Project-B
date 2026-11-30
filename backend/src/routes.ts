@@ -30,6 +30,7 @@ import { retryFailedEmails } from './jobs/retryEmail.js';
 import { asyncHandler } from './lib/asyncHandler.js';
 import { ok } from './lib/response.js';
 import { communicationsRoutes } from './modules/communications/communications.routes.js';
+import { documentCategoriesRoutes } from './modules/documents/documents.routes.js';
 
 export const apiRouter = Router();
 
@@ -61,6 +62,7 @@ apiRouter.use('/public', publicRoutes);
 apiRouter.use('/admin', auditRoutes);
 apiRouter.use('/dashboard', dashboardRoutes);
 apiRouter.use('/reports', reportsRoutes); // FSD-2.19
+apiRouter.use('/document-categories', documentCategoriesRoutes);
 
 // Opsi B: dipanggil cron-job.org setiap menit (FSD-2.21)
 apiRouter.post('/internal/notifications/retry', requireCronSecret, asyncHandler(async (_req, res) => {
