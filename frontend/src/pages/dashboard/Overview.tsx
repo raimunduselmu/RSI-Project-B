@@ -1,80 +1,292 @@
-// SCR-39 Dashboard Lintas Modul (FSD-2.41) — Template F
-import type { ReactNode } from 'react';
-import { PageHeader } from '@/components/shared/PageHeader';
-import { Button, Card, Select, StatCard } from '@/components/ui';
-import { useAuth } from '@/context/AuthContext';
 
-// TODO: ambil dari GET /dashboard/overview?period=
-const LOANS = [
-  { m: 'Agu', v: 18 },
-  { m: 'Sep', v: 26 },
-  { m: 'Okt', v: 23 },
-  { m: 'Nov', v: 31 },
-];
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { PageHeader } from '@/components/shared/PageHeader';
+import { Button, Card, StatCard } from '@/components/ui';
+import { useAuth } from '@/context/AuthContext';
+import { api } from '@/lib/api';
+
+interface DashboardSummary {
+  notifications?: {
+    unread: number;
+  };
+  my_kas?: {
+    belum_lunas: number;
+    menunggu_verifikasi: number;
+    lunas: number;
+  };
+  sarpras?: {
+    peminjaman: {
+      menunggu_persetujuan: number;
+      sedang_dipinjam: number;
+      jadwal_hari_ini: number;
+    };
+    aset: {
+      total: number;
+      tersedia: number;
+      dipinjam: number;
+      pemeliharaan: number;
+    };
+    pemeliharaan: {
+      jatuh_tempo_7_hari: number;
+      terlambat: number;
+    };
+    insiden_terbuka: number;
+    pemakaian_internal_berlangsung: number;
+    pemeriksaan_fisik_terbuka: boolean;
+  };
+  keuangan?: {
+    period: string;
+    total_masuk: number;
+    total_keluar: number;
+    saldo: number;
+    iuran_menunggu_verifikasi: number;
+    pengeluaran_menunggu_persetujuan: number;
+  };
+  admin?: {
+    pengguna_aktif: number;
+    pengguna_nonaktif: number;
+    akun_terkunci: number;
+    email_gagal: number;
+  };
+}
+
+const formatRupiah = (value: number) =>
+  new Intl.NumberFormat('id-ID', {
+    style: 'currency',
+    currency: 'IDR',
+    maximumFractionDigits: 0,
+  }).format(Number(value) || 0);
 
 export default function Overview() {
   const { hasRole } = useAuth();
-  const max = Math.max(...LOANS.map((l) => l.v));
+  const [data, setData] = useState<DashboardSummary | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const loadDashboard = useCallback(async () => {
+    setLoading(true);
+    setError('');
+
+    try {
+      const result = await api.get<DashboardSummary>('/dashboard');
+      setData(result);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal memuat dashboard.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadDashboard();
+  }, [loadDashboard]);
+
+  const showSarpras = hasRole('Sarpras', 'PHT');
+  const showFinance = hasRole('PHT', 'Bendahara');
+  const showAdmin = hasRole('Admin');
+
   return (
     <>
       <PageHeader
         code="SCR-39"
         eyebrow="Utama"
         title="Dashboard Lintas Modul"
-        subtitle="Ringkasan untuk PHT dan Pembina."
+        subtitle="Ringkasan informasi sesuai hak akses pengguna."
         actions={
-          <>
-            <Select className="!w-48" options={['Periode 2026/2027', 'Periode 2025/2026']} />
-            <Button variant="secondary" icon="download">Ekspor PDF</Button>
-          </>
+          <Button
+            variant="secondary"
+            onClick={() => void loadDashboard()}
+            disabled={loading}
+          >
+            {loading ? 'Memuat...' : 'Muat Ulang'}
+          </Button>
         }
       />
-      <div className="grid gap-6 xl:grid-cols-3">
-        <Group title="Aset" no={2}>
-          <StatCard label="Total" value={214} />
-          <StatCard label="Tersedia" value={176} tone="green" />
-          <StatCard label="Dipinjam" value={21} tone="brand" />
-          <StatCard label="Bermasalah" value={17} tone="ember" />
-        </Group>
-        <Group title="Kegiatan & Liturgi" no={3}>
-          <StatCard label="Kegiatan" value={14} />
-          <StatCard label="Jadwal Ibadah" value={36} tone="brand" />
-          <StatCard label="Peserta" value={612} tone="green" />
-          <StatCard label="LPJ Tertunda" value={2} tone="amber" />
-        </Group>
-        {hasRole('PHT', 'Bendahara') && (
-          <Group title="Keuangan" no={4} note="Hanya PHT, Bendahara, Admin">
-            <StatCard label="Saldo Kas" value="Rp 24,1 jt" tone="green" />
-            <StatCard label="Serapan" value="58%" tone="amber" />
-            <StatCard label="Donasi" value="Rp 38,4 jt" tone="brand" />
-            <StatCard label="Iuran Lunas" value="81%" tone="ember" />
-          </Group>
-        )}
-      </div>
-      <Card title="Peminjaman per Bulan" className="mt-6">
-        <div className="flex h-56 items-end gap-6 px-2">
-          {LOANS.map((l) => (
-            <div key={l.m} className="flex flex-1 flex-col items-center gap-2">
-              <span className="font-mono text-xs text-ink/70">{l.v}</span>
-              <div className="w-full rounded-t-xl bg-gradient-to-t from-brand-500/60 via-brand-400/80 to-ember-300/90 shadow-glow" style={{ height: `${(l.v / max) * 160}px` }} />
-              <span className="font-mono text-[11px] text-ink/55">{l.m}</span>
-            </div>
-          ))}
+
+      {loading && (
+        <div className="glass rounded-xl p-6 text-center text-sm text-ink/60">
+          Memuat ringkasan dashboard...
         </div>
-      </Card>
+      )}
+
+      {!loading && error && (
+        <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          <p className="font-semibold">Gagal memuat dashboard</p>
+          <p className="mt-1">{error}</p>
+          <Button
+            className="mt-3"
+            variant="secondary"
+            onClick={() => void loadDashboard()}
+          >
+            Coba Lagi
+          </Button>
+        </div>
+      )}
+
+      {!loading && !error && data && (
+        <>
+          <div className="grid gap-6 xl:grid-cols-3">
+            {showSarpras && data.sarpras && (
+              <Group title="Aset" no={2}>
+                <StatCard label="Total Aset" value={data.sarpras.aset.total} />
+                <StatCard label="Tersedia" value={data.sarpras.aset.tersedia} tone="green" />
+                <StatCard label="Dipinjam" value={data.sarpras.aset.dipinjam} tone="brand" />
+                <StatCard label="Pemeliharaan" value={data.sarpras.aset.pemeliharaan} tone="ember" />
+              </Group>
+            )}
+
+            {showSarpras && data.sarpras && (
+              <Group title="Peminjaman & Operasional" no={3}>
+                <StatCard
+                  label="Menunggu Persetujuan"
+                  value={data.sarpras.peminjaman.menunggu_persetujuan}
+                  tone="amber"
+                />
+                <StatCard
+                  label="Sedang Dipinjam"
+                  value={data.sarpras.peminjaman.sedang_dipinjam}
+                  tone="brand"
+                />
+                <StatCard
+                  label="Jadwal Hari Ini"
+                  value={data.sarpras.peminjaman.jadwal_hari_ini}
+                />
+                <StatCard
+                  label="Insiden Terbuka"
+                  value={data.sarpras.insiden_terbuka}
+                  tone="ember"
+                />
+              </Group>
+            )}
+
+            {showFinance && data.keuangan && (
+              <Group
+                title="Keuangan"
+                no={4}
+                note={`Periode aktif: ${data.keuangan.period}`}
+              >
+                <StatCard
+                  label="Saldo Kas"
+                  value={formatRupiah(data.keuangan.saldo)}
+                  tone="green"
+                />
+                <StatCard
+                  label="Total Pemasukan"
+                  value={formatRupiah(data.keuangan.total_masuk)}
+                  tone="brand"
+                />
+                <StatCard
+                  label="Total Pengeluaran"
+                  value={formatRupiah(data.keuangan.total_keluar)}
+                  tone="ember"
+                />
+                <StatCard
+                  label="Iuran Menunggu Verifikasi"
+                  value={data.keuangan.iuran_menunggu_verifikasi}
+                  tone="amber"
+                />
+              </Group>
+            )}
+
+            {showAdmin && data.admin && (
+              <Group title="Administrasi Pengguna" no={5}>
+                <StatCard label="Pengguna Aktif" value={data.admin.pengguna_aktif} tone="green" />
+                <StatCard label="Pengguna Nonaktif" value={data.admin.pengguna_nonaktif} />
+                <StatCard label="Akun Terkunci" value={data.admin.akun_terkunci} tone="ember" />
+                <StatCard label="Email Gagal" value={data.admin.email_gagal} tone="amber" />
+              </Group>
+            )}
+          </div>
+
+          {showSarpras && data.sarpras && (
+            <Card title="Pemeliharaan & Operasional" className="mt-6">
+              <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+                <StatCard
+                  label="Jatuh Tempo 7 Hari"
+                  value={data.sarpras.pemeliharaan.jatuh_tempo_7_hari}
+                  tone="amber"
+                />
+                <StatCard
+                  label="Pemeliharaan Terlambat"
+                  value={data.sarpras.pemeliharaan.terlambat}
+                  tone="ember"
+                />
+                <StatCard
+                  label="Pemakaian Berlangsung"
+                  value={data.sarpras.pemakaian_internal_berlangsung}
+                  tone="brand"
+                />
+                <StatCard
+                  label="Pemeriksaan Fisik"
+                  value={data.sarpras.pemeriksaan_fisik_terbuka ? 'Terbuka' : 'Tidak ada'}
+                  tone={data.sarpras.pemeriksaan_fisik_terbuka ? 'amber' : 'green'}
+                />
+              </div>
+            </Card>
+          )}
+
+          {data.my_kas && (
+            <Card title="Iuran Kas Saya" className="mt-6">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <StatCard label="Belum Lunas" value={data.my_kas.belum_lunas} tone="ember" />
+                <StatCard
+                  label="Menunggu Verifikasi"
+                  value={data.my_kas.menunggu_verifikasi}
+                  tone="amber"
+                />
+                <StatCard label="Lunas" value={data.my_kas.lunas} tone="green" />
+              </div>
+            </Card>
+          )}
+
+          <Card title="Notifikasi" className="mt-6">
+            <p className="text-sm text-ink/65">
+              Notifikasi belum dibaca:{' '}
+              <strong className="text-ink">
+                {data.notifications?.unread ?? 0}
+              </strong>
+            </p>
+          </Card>
+
+          {showFinance && data.keuangan && (
+            <Card title="Persetujuan Keuangan" className="mt-6">
+              <p className="text-sm text-ink/65">
+                Pengeluaran menunggu persetujuan:{' '}
+                <strong className="text-ink">
+                  {data.keuangan.pengeluaran_menunggu_persetujuan}
+                </strong>
+              </p>
+            </Card>
+          )}
+        </>
+      )}
     </>
   );
 }
 
-function Group({ title, no, note, children }: { title: string; no: number; note?: string; children: ReactNode }) {
+function Group({
+  title,
+  no,
+  note,
+  children,
+}: {
+  title: string;
+  no: number;
+  note?: string;
+  children: ReactNode;
+}) {
   return (
     <section className="glass p-5">
       <h2 className="flex items-center gap-2">
-        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white font-mono text-[10px] text-ink/80">{no}</span>
+        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white font-mono text-[10px] text-ink/80">
+          {no}
+        </span>
         {title}
       </h2>
       {note && <p className="mt-1 text-xs text-ink/55">{note}</p>}
-      <div className="mt-4 grid grid-cols-2 gap-3 [&_.font-display]:text-2xl">{children}</div>
+      <div className="mt-4 grid grid-cols-2 gap-3 [&_.font-display]:text-2xl">
+        {children}
+      </div>
     </section>
   );
 }
