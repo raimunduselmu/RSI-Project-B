@@ -1,58 +1,924 @@
-// SCR-23 Periode, Divisi & Jabatan (FSD-2.25) — Template B (form di kiri)
-import { TableFormPage } from '@/components/templates';
-import { Badge, Button, Input, Select } from '@/components/ui';
 
-interface Row {
-  division: string;
-  position: string;
-  person: string;
-  role: string;
-  account: string;
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { api } from '@/lib/api';
+
+// SCR-23 Periode, Divisi & Jabatan (FSD-2.25)
+
+interface Period {
+  period_id: number;
+  period_name: string;
+  start_date: string;
+  end_date: string;
+  status: 'AKTIF' | 'ARSIP';
+  division_count: number;
+  active_officer_count: number;
 }
 
-// TODO: ganti dengan useFetch('/periods/active/structure')
-const DUMMY: Row[] = [
-  { division: 'PHT', position: 'Ketua', person: 'Gregorius Bima', role: 'PHT', account: 'AKTIF' },
-  { division: 'Keuangan', position: 'Bendahara I', person: 'Andi Pratama', role: 'Bendahara', account: 'AKTIF' },
-  { division: 'Sarana Prasarana', position: 'Kepala Divisi', person: 'Fransiskus Adi', role: 'Sarpras', account: 'AKTIF' },
-  { division: 'Liturgi', position: 'Koordinator', person: 'Clara Wulandari', role: 'Liturgi', account: 'AKTIF' },
-];
+interface OfficerAssignment {
+  officer_id: string;
+  member_id: string;
+  full_name: string;
+  username: string | null;
+  position_id: number;
+  position_name: string;
+  is_leader: boolean;
+  division_id: number;
+  division_name: string;
+  period_id: number;
+  period_name: string;
+  role_name: string | null;
+  start_date: string;
+  end_date: string | null;
+  is_active: boolean;
+}
 
-export default function OrganizationPage() {
+interface Position {
+  position_id: number;
+  division_id: number;
+  position_name: string;
+  is_leader: boolean;
+  role_name: string | null;
+  role_inherited?: boolean;
+  officers: OfficerAssignment[];
+}
+
+interface Division {
+  division_id: number;
+  division_name: string;
+  description: string | null;
+  role_name: string | null;
+  positions: Position[];
+}
+
+interface DivisionResponse {
+  period: Period | null;
+  divisions: Division[];
+}
+
+interface Member {
+  member_id: string;
+  full_name: string;
+  member_category: string;
+  nim_nip: string | null;
+  status: string;
+}
+
+const ROLES = ['Sarpras', 'PHT', 'Liturgi', 'Bendahara'];
+
+const today = () => new Date().toLocaleDateString('en-CA');
+
+const inputClass =
+  'w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100';
+
+const buttonClass =
+  'rounded-lg bg-blue-700 px-4 py-2 text-sm font-medium text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50';
+
+const secondaryButtonClass =
+  'rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-50';
+
+function dateValue(value: string) {
+  return value?.slice(0, 10) ?? '';
+}
+
+function errorMessage(error: unknown) {
+  return error instanceof Error ? error.message : 'Terjadi kesalahan.';
+}
+
+function Section({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
   return (
-    <TableFormPage<Row>
-      code="SCR-23"
-      eyebrow="Kepengurusan"
-      title="Periode, Divisi & Jabatan"
-      actions={<Button variant="secondary" icon="archive">Arsipkan Periode</Button>}
-      formSide="left"
-      formTitle="Periode"
-      form={
-        <>
-          <Input no={1} label="Nama Periode" required placeholder="YYYY/YYYY" defaultValue="2026/2027" />
-          <Input no={2} label="Tanggal Mulai / Selesai" required defaultValue="01/08/2026 – 31/07/2027" />
-          <Select no={3} label="Status Periode" required options={['AKTIF', 'ARSIP']} />
-        </>
-      }
-      listTitle="Struktur Kepengurusan 2026/2027"
-      filters={
-        <div className="grid items-end gap-3 sm:col-span-3 sm:grid-cols-[1fr_1fr_1.3fr_auto]">
-          <Input no={4} label="Nama Divisi" required maxLength={80} defaultValue="Keuangan" />
-          <Input no={5} label="Nama Jabatan" required maxLength={80} defaultValue="Bendahara I" />
-          <Select no={6} label="Pengurus" required options={['Andi Pratama (umat aktif)', 'Maria Anindita (umat aktif)', 'Yohanes Kurniawan (umat aktif)']} />
-          <Button>Tetapkan</Button>
-        </div>
-      }
-      rows={DUMMY}
-      rowKey={(r) => r.division + r.position}
-      columns={[
-        { header: 'Divisi', cell: (r) => <span className="font-medium text-ink">{r.division}</span> },
-        { header: 'Jabatan', cell: (r) => r.position },
-        { header: 'Pengurus', cell: (r) => r.person },
-        { header: 'Role Sistem', cell: (r) => <Badge status={r.role} tone="blue" label={r.role} /> },
-        { header: 'Akun', cell: (r) => <Badge status={r.account} /> },
-      ]}
-      afterTable={<p className="px-1 text-xs text-ink/55">Role sistem diberikan otomatis saat pengurus ditetapkan dan dicabut saat periode diarsipkan.</p>}
-    />
+    <section className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
+      <h2 className="mb-4 text-base font-semibold text-stone-800">{title}</h2>
+      {children}
+    </section>
   );
 }
+
+export default function OrganizationPage() {
+  const [periods, setPeriods] = useState<Period[]>([]);
+  const [selectedPeriodId, setSelectedPeriodId] = useState('');
+  const [structure, setStructure] = useState<DivisionResponse>({
+    period: null,
+    divisions: [],
+  });
+  const [officers, setOfficers] = useState<OfficerAssignment[]>([]);
+  const [members, setMembers] = useState<Member[]>([]);
+
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+
+  const [periodName, setPeriodName] = useState('');
+  const [periodStart, setPeriodStart] = useState('');
+  const [periodEnd, setPeriodEnd] = useState('');
+
+  const [divisionName, setDivisionName] = useState('');
+  const [divisionDescription, setDivisionDescription] = useState('');
+  const [divisionRole, setDivisionRole] = useState('');
+
+  const [positionNames, setPositionNames] = useState<Record<number, string>>({});
+  const [positionLeaders, setPositionLeaders] = useState<Record<number, boolean>>({});
+  const [positionRoles, setPositionRoles] = useState<Record<number, string>>({});
+
+  const [selectedMembers, setSelectedMembers] = useState<Record<number, string>>({});
+
+  const [copyFromPeriod, setCopyFromPeriod] = useState('');
+
+  const selectedPeriod = periods.find(
+    (period) => String(period.period_id) === selectedPeriodId,
+  );
+
+  const isEditable = selectedPeriod?.status === 'AKTIF';
+
+  const loadPeriods = useCallback(async () => {
+    const result = await api.get<Period[]>('/periods');
+    setPeriods(result);
+
+    setSelectedPeriodId((current) => {
+      if (current && result.some((p) => String(p.period_id) === current)) {
+        return current;
+      }
+
+      const active = result.find((p) => p.status === 'AKTIF');
+      return String(active?.period_id ?? result[0]?.period_id ?? '');
+    });
+
+    return result;
+  }, []);
+
+  const loadMembers = useCallback(async () => {
+    const result = await api.page<Member>(
+      '/members?status=AKTIF&page=1&per_page=100',
+    );
+
+    setMembers(result.data);
+  }, []);
+
+  const loadStructure = useCallback(async (periodId: string) => {
+    if (!periodId) {
+      setStructure({ period: null, divisions: [] });
+      setOfficers([]);
+      return;
+    }
+
+    const [divisionResult, officerResult] = await Promise.all([
+      api.get<DivisionResponse>(`/divisions?period_id=${periodId}`),
+      api.get<OfficerAssignment[]>(
+        `/officers?period_id=${periodId}&active=1`,
+      ),
+    ]);
+
+    setStructure(divisionResult);
+    setOfficers(officerResult);
+  }, []);
+
+  const refresh = useCallback(async () => {
+    setError('');
+    setSuccess('');
+    setLoading(true);
+
+    try {
+      const result = await loadPeriods();
+
+      const active = result.find((p) => p.status === 'AKTIF');
+      const current = result.find(
+        (p) => String(p.period_id) === selectedPeriodId,
+      );
+      const target = current ?? active ?? result[0];
+
+      if (target) {
+        const id = String(target.period_id);
+        setSelectedPeriodId(id);
+        await loadStructure(id);
+      } else {
+        setStructure({ period: null, divisions: [] });
+        setOfficers([]);
+      }
+
+      await loadMembers();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setLoading(false);
+    }
+  }, [loadPeriods, loadMembers, loadStructure, selectedPeriodId]);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  useEffect(() => {
+    if (!selectedPeriodId) return;
+
+    let cancelled = false;
+
+    const load = async () => {
+      try {
+        const [divisionResult, officerResult] = await Promise.all([
+          api.get<DivisionResponse>(`/divisions?period_id=${selectedPeriodId}`),
+          api.get<OfficerAssignment[]>(
+            `/officers?period_id=${selectedPeriodId}&active=1`,
+          ),
+        ]);
+
+        if (!cancelled) {
+          setStructure(divisionResult);
+          setOfficers(officerResult);
+        }
+      } catch (err) {
+        if (!cancelled) setError(errorMessage(err));
+      }
+    };
+
+    void load();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedPeriodId]);
+
+  async function runAction(action: () => Promise<unknown>, message: string) {
+    setSaving(true);
+    setError('');
+    setSuccess('');
+
+    try {
+      await action();
+      setSuccess(message);
+      await loadPeriods();
+
+      if (selectedPeriodId) {
+        await loadStructure(selectedPeriodId);
+      }
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function submitPeriod(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (!periodName.trim() || !periodStart || !periodEnd) {
+      setError('Lengkapi seluruh data periode.');
+      return;
+    }
+
+    await runAction(async () => {
+      if (selectedPeriod && selectedPeriod.status === 'AKTIF') {
+        await api.patch(`/periods/${selectedPeriod.period_id}`, {
+          period_name: periodName.trim(),
+          start_date: periodStart,
+          end_date: periodEnd,
+        });
+      } else {
+        await api.post('/periods', {
+          period_name: periodName.trim(),
+          start_date: periodStart,
+          end_date: periodEnd,
+        });
+      }
+    }, 'Data periode berhasil disimpan.');
+  }
+
+  function selectPeriod(id: string) {
+    setSelectedPeriodId(id);
+
+    const period = periods.find((p) => String(p.period_id) === id);
+
+    if (period) {
+      setPeriodName(period.period_name);
+      setPeriodStart(dateValue(period.start_date));
+      setPeriodEnd(dateValue(period.end_date));
+    }
+  }
+
+  useEffect(() => {
+    if (selectedPeriod) {
+      setPeriodName(selectedPeriod.period_name);
+      setPeriodStart(dateValue(selectedPeriod.start_date));
+      setPeriodEnd(dateValue(selectedPeriod.end_date));
+    } else {
+      setPeriodName('');
+      setPeriodStart('');
+      setPeriodEnd('');
+    }
+  }, [selectedPeriodId, periods, selectedPeriod]);
+
+  async function archivePeriod() {
+    if (!selectedPeriod) return;
+
+    const confirmation = window.prompt(
+      `Pengarsipan tidak dapat dibatalkan.\nKetik nama periode "${selectedPeriod.period_name}" untuk melanjutkan:`,
+    );
+
+    if (confirmation === null) return;
+
+    await runAction(async () => {
+      await api.post(`/periods/${selectedPeriod.period_id}/archive`, {
+        confirm_name: confirmation,
+      });
+    }, 'Periode berhasil diarsipkan.');
+  }
+
+  async function copyStructureAction() {
+    if (!selectedPeriod || !copyFromPeriod) {
+      setError('Pilih periode sumber terlebih dahulu.');
+      return;
+    }
+
+    await runAction(async () => {
+      await api.post(
+        `/periods/${selectedPeriod.period_id}/copy-structure`,
+        { from_period_id: Number(copyFromPeriod) },
+      );
+    }, 'Struktur berhasil disalin.');
+  }
+
+  async function createDivision(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (!divisionName.trim()) {
+      setError('Nama divisi wajib diisi.');
+      return;
+    }
+
+    await runAction(async () => {
+      await api.post('/divisions', {
+        period_id: Number(selectedPeriodId),
+        division_name: divisionName.trim(),
+        description: divisionDescription || null,
+        role_name: divisionRole || null,
+      });
+
+      setDivisionName('');
+      setDivisionDescription('');
+      setDivisionRole('');
+    }, 'Divisi berhasil ditambahkan.');
+  }
+
+  async function updateDivision(division: Division) {
+    const name = window.prompt('Nama divisi:', division.division_name);
+    if (name === null || !name.trim()) return;
+
+    const description = window.prompt(
+      'Deskripsi divisi:',
+      division.description ?? '',
+    );
+    if (description === null) return;
+
+    const role = window.prompt(
+      `Role divisi (${ROLES.join(', ')}, atau kosong):`,
+      division.role_name ?? '',
+    );
+    if (role === null) return;
+
+    if (role && !ROLES.includes(role)) {
+      setError('Role divisi tidak valid.');
+      return;
+    }
+
+    await runAction(async () => {
+      await api.patch(`/divisions/${division.division_id}`, {
+        division_name: name.trim(),
+        description: description || null,
+        role_name: role || null,
+      });
+    }, 'Divisi berhasil diperbarui.');
+  }
+
+  async function createPosition(
+    event: FormEvent<HTMLFormElement>,
+    divisionId: number,
+  ) {
+    event.preventDefault();
+
+    const name = positionNames[divisionId]?.trim();
+
+    if (!name) {
+      setError('Nama jabatan wajib diisi.');
+      return;
+    }
+
+    await runAction(async () => {
+      await api.post(`/divisions/${divisionId}/positions`, {
+        position_name: name,
+        is_leader: positionLeaders[divisionId] ?? false,
+        role_name: positionRoles[divisionId] || null,
+      });
+
+      setPositionNames((old) => ({ ...old, [divisionId]: '' }));
+    }, 'Jabatan berhasil ditambahkan.');
+  }
+
+  async function assignOfficer(
+    event: FormEvent<HTMLFormElement>,
+    positionId: number,
+  ) {
+    event.preventDefault();
+
+    const memberId = selectedMembers[positionId];
+
+    if (!memberId) {
+      setError('Pilih umat terlebih dahulu.');
+      return;
+    }
+
+    await runAction(async () => {
+      await api.post('/officers', {
+        member_id: memberId,
+        position_id: positionId,
+        start_date: today(),
+      });
+
+      setSelectedMembers((old) => ({ ...old, [positionId]: '' }));
+    }, 'Pengurus berhasil ditetapkan.');
+  }
+
+  async function endOfficer(officer: OfficerAssignment) {
+    if (!window.confirm(
+      `Akhiri jabatan ${officer.full_name} sebagai ${officer.position_name}?`,
+    )) return;
+
+    await runAction(async () => {
+      await api.patch(`/officers/${officer.officer_id}`, {
+        end_date: today(),
+      });
+    }, 'Masa jabatan berhasil diakhiri.');
+  }
+
+  if (loading) {
+    return (
+      <div className="p-6 text-sm text-stone-500">
+        Memuat data periode dan kepengurusan...
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6 pb-8">
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wider text-blue-700">
+            SCR-23 · Kepengurusan
+          </p>
+          <h1 className="mt-1 text-2xl font-bold text-stone-900">
+            Periode, Divisi & Jabatan
+          </h1>
+          <p className="mt-1 text-sm text-stone-500">
+            Kelola periode organisasi dan penetapan pengurus.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          className={secondaryButtonClass}
+          onClick={() => void refresh()}
+          disabled={saving}
+        >
+          Muat ulang
+        </button>
+      </header>
+
+      {error && (
+        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          {error}
+        </div>
+      )}
+
+      {success && (
+        <div className="rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-700">
+          {success}
+        </div>
+      )}
+
+      <Section title="Periode Organisasi">
+        <div className="grid gap-4 md:grid-cols-2">
+          <div>
+            <label className="mb-1 block text-sm font-medium text-stone-700">
+              Pilih periode
+            </label>
+            <select
+              className={inputClass}
+              value={selectedPeriodId}
+              onChange={(event) => selectPeriod(event.target.value)}
+            >
+              <option value="">Pilih periode</option>
+              {periods.map((period) => (
+                <option key={period.period_id} value={period.period_id}>
+                  {period.period_name} — {period.status}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex items-end">
+            <span className={`rounded-full px-3 py-2 text-xs font-semibold ${
+              isEditable
+                ? 'bg-green-100 text-green-700'
+                : 'bg-stone-100 text-stone-600'
+            }`}>
+              {selectedPeriod?.status ?? 'Belum ada periode'}
+            </span>
+          </div>
+        </div>
+
+        <form onSubmit={submitPeriod} className="mt-5 space-y-3">
+          <div className="grid gap-3 md:grid-cols-3">
+            <div>
+              <label className="mb-1 block text-sm font-medium text-stone-700">
+                Nama periode
+              </label>
+              <input
+                className={inputClass}
+                value={periodName}
+                onChange={(event) => setPeriodName(event.target.value)}
+                placeholder="2026/2027"
+                pattern="[0-9]{4}/[0-9]{4}"
+                required
+                disabled={!!selectedPeriod && !isEditable}
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-sm font-medium text-stone-700">
+                Tanggal mulai
+              </label>
+              <input
+                type="date"
+                className={inputClass}
+                value={periodStart}
+                onChange={(event) => setPeriodStart(event.target.value)}
+                required
+                disabled={!!selectedPeriod && !isEditable}
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-sm font-medium text-stone-700">
+                Tanggal selesai
+              </label>
+              <input
+                type="date"
+                className={inputClass}
+                value={periodEnd}
+                onChange={(event) => setPeriodEnd(event.target.value)}
+                min={periodStart || undefined}
+                required
+                disabled={!!selectedPeriod && !isEditable}
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="submit"
+              className={buttonClass}
+              disabled={saving || (!!selectedPeriod && !isEditable)}
+            >
+              {selectedPeriod ? 'Simpan perubahan periode' : 'Buat periode'}
+            </button>
+
+            {isEditable && (
+              <button
+                type="button"
+                className="rounded-lg border border-red-300 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50"
+                onClick={() => void archivePeriod()}
+                disabled={saving}
+              >
+                Arsipkan periode
+              </button>
+            )}
+          </div>
+        </form>
+
+        {selectedPeriod && (
+          <div className="mt-5 border-t border-stone-100 pt-4">
+            <h3 className="mb-2 text-sm font-semibold text-stone-700">
+              Salin struktur dari periode lain
+            </h3>
+            <div className="flex flex-wrap gap-2">
+              <select
+                className={`${inputClass} max-w-sm`}
+                value={copyFromPeriod}
+                onChange={(event) => setCopyFromPeriod(event.target.value)}
+                disabled={!isEditable}
+              >
+                <option value="">Pilih periode sumber</option>
+                {periods
+                  .filter((p) => p.period_id !== selectedPeriod.period_id)
+                  .map((period) => (
+                    <option key={period.period_id} value={period.period_id}>
+                      {period.period_name}
+                    </option>
+                  ))}
+              </select>
+
+              <button
+                type="button"
+                className={secondaryButtonClass}
+                onClick={() => void copyStructureAction()}
+                disabled={saving || !isEditable || !copyFromPeriod}
+              >
+                Salin struktur
+              </button>
+            </div>
+          </div>
+        )}
+      </Section>
+
+      {selectedPeriod && (
+        <>
+          <Section title="Tambah Divisi">
+            <form onSubmit={createDivision} className="grid gap-3 md:grid-cols-4">
+              <input
+                className={inputClass}
+                placeholder="Nama divisi"
+                value={divisionName}
+                onChange={(event) => setDivisionName(event.target.value)}
+                required
+                disabled={!isEditable}
+              />
+
+              <input
+                className={inputClass}
+                placeholder="Deskripsi (opsional)"
+                value={divisionDescription}
+                onChange={(event) => setDivisionDescription(event.target.value)}
+                disabled={!isEditable}
+              />
+
+              <select
+                className={inputClass}
+                value={divisionRole}
+                onChange={(event) => setDivisionRole(event.target.value)}
+                disabled={!isEditable}
+              >
+                <option value="">Tanpa role khusus</option>
+                {ROLES.map((role) => (
+                  <option key={role} value={role}>{role}</option>
+                ))}
+              </select>
+
+              <button className={buttonClass} disabled={saving || !isEditable}>
+                Tambah divisi
+              </button>
+            </form>
+          </Section>
+
+          <Section title={`Struktur Kepengurusan ${selectedPeriod.period_name}`}>
+            {structure.divisions.length === 0 ? (
+              <p className="text-sm text-stone-500">
+                Belum ada divisi pada periode ini.
+              </p>
+            ) : (
+              <div className="space-y-5">
+                {structure.divisions.map((division) => (
+                  <div
+                    key={division.division_id}
+                    className="rounded-lg border border-stone-200 p-4"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h3 className="font-semibold text-stone-800">
+                          {division.division_name}
+                        </h3>
+                        <p className="text-xs text-stone-500">
+                          {division.description || 'Tidak ada deskripsi'}
+                          {division.role_name ? ` · Role: ${division.role_name}` : ''}
+                        </p>
+                      </div>
+
+                      {isEditable && (
+                        <button
+                          type="button"
+                          className={secondaryButtonClass}
+                          onClick={() => void updateDivision(division)}
+                          disabled={saving}
+                        >
+                          Ubah divisi
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="mt-4 space-y-3">
+                      {division.positions.map((position) => {
+                        const assigned = position.officers ?? [];
+
+                        return (
+                          <div
+                            key={position.position_id}
+                            className="rounded-lg bg-stone-50 p-3"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div>
+                                <p className="text-sm font-semibold text-stone-800">
+                                  {position.position_name}
+                                  {position.is_leader && (
+                                    <span className="ml-2 rounded bg-amber-100 px-2 py-1 text-xs text-amber-800">
+                                      Ketua
+                                    </span>
+                                  )}
+                                </p>
+                                <p className="text-xs text-stone-500">
+                                  Role: {position.role_name || division.role_name || 'Tidak ada'}
+                                </p>
+                              </div>
+                            </div>
+
+                            {assigned.length > 0 ? (
+                              <div className="mt-2 space-y-2">
+                                {assigned.map((officer) => (
+                                  <div
+                                    key={officer.officer_id}
+                                    className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-stone-200 bg-white p-2"
+                                  >
+                                    <div>
+                                      <p className="text-sm font-medium text-stone-800">
+                                        {officer.full_name}
+                                      </p>
+                                      <p className="text-xs text-stone-500">
+                                        Mulai: {dateValue(officer.start_date)}
+                                        {officer.end_date
+                                          ? ` · Selesai: ${dateValue(officer.end_date)}`
+                                          : ' · Aktif'}
+                                      </p>
+                                    </div>
+
+                                    {isEditable && officer.is_active && (
+                                      <button
+                                        type="button"
+                                        className="text-xs font-medium text-red-700 hover:underline"
+                                        onClick={() => void endOfficer(officer)}
+                                        disabled={saving}
+                                      >
+                                        Akhiri jabatan
+                                      </button>
+                                    )}
+                                  </div>
+                                ))}
+                              </div>
+                            ) : (
+                              <p className="mt-2 text-xs text-stone-500">
+                                Belum ada pengurus.
+                              </p>
+                            )}
+
+                            {isEditable && (
+                              <form
+                                onSubmit={(event) =>
+                                  void assignOfficer(event, position.position_id)
+                                }
+                                className="mt-3 flex flex-wrap gap-2"
+                              >
+                                <select
+                                  className={`${inputClass} min-w-0 flex-1`}
+                                  value={selectedMembers[position.position_id] ?? ''}
+                                  onChange={(event) =>
+                                    setSelectedMembers((old) => ({
+                                      ...old,
+                                      [position.position_id]: event.target.value,
+                                    }))
+                                  }
+                                  required
+                                >
+                                  <option value="">Pilih umat aktif</option>
+                                  {members.map((member) => (
+                                    <option
+                                      key={member.member_id}
+                                      value={member.member_id}
+                                    >
+                                      {member.full_name}
+                                      {member.nim_nip ? ` (${member.nim_nip})` : ''}
+                                    </option>
+                                  ))}
+                                </select>
+
+                                <button
+                                  className={buttonClass}
+                                  disabled={saving || members.length === 0}
+                                >
+                                  Tetapkan pengurus
+                                </button>
+                              </form>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {isEditable && (
+                      <form
+                        onSubmit={(event) =>
+                          void createPosition(event, division.division_id)
+                        }
+                        className="mt-4 grid gap-2 border-t border-stone-200 pt-4 md:grid-cols-4"
+                      >
+                        <input
+                          className={inputClass}
+                          placeholder="Nama jabatan baru"
+                          value={positionNames[division.division_id] ?? ''}
+                          onChange={(event) =>
+                            setPositionNames((old) => ({
+                              ...old,
+                              [division.division_id]: event.target.value,
+                            }))
+                          }
+                          required
+                        />
+
+                        <select
+                          className={inputClass}
+                          value={positionRoles[division.division_id] ?? ''}
+                          onChange={(event) =>
+                            setPositionRoles((old) => ({
+                              ...old,
+                              [division.division_id]: event.target.value,
+                            }))
+                          }
+                        >
+                          <option value="">Ikuti role divisi</option>
+                          {ROLES.map((role) => (
+                            <option key={role} value={role}>{role}</option>
+                          ))}
+                        </select>
+
+                        <label className="flex items-center gap-2 text-sm text-stone-700">
+                          <input
+                            type="checkbox"
+                            checked={positionLeaders[division.division_id] ?? false}
+                            onChange={(event) =>
+                              setPositionLeaders((old) => ({
+                                ...old,
+                                [division.division_id]: event.target.checked,
+                              }))
+                            }
+                          />
+                          Jabatan ketua
+                        </label>
+
+                        <button className={secondaryButtonClass} disabled={saving}>
+                          Tambah jabatan
+                        </button>
+                      </form>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </Section>
+
+          <Section title="Daftar Pengurus Aktif">
+            {officers.length === 0 ? (
+              <p className="text-sm text-stone-500">
+                Belum ada pengurus aktif pada periode ini.
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[650px] text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-stone-200 text-xs uppercase text-stone-500">
+                      <th className="px-3 py-3">Nama</th>
+                      <th className="px-3 py-3">Divisi</th>
+                      <th className="px-3 py-3">Jabatan</th>
+                      <th className="px-3 py-3">Role sistem</th>
+                      <th className="px-3 py-3">Mulai</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {officers.map((officer) => (
+                      <tr
+                        key={officer.officer_id}
+                        className="border-b border-stone-100"
+                      >
+                        <td className="px-3 py-3 font-medium text-stone-800">
+                          {officer.full_name}
+                        </td>
+                        <td className="px-3 py-3">{officer.division_name}</td>
+                        <td className="px-3 py-3">{officer.position_name}</td>
+                        <td className="px-3 py-3">
+                          {officer.role_name || '-'}
+                        </td>
+                        <td className="px-3 py-3">
+                          {dateValue(officer.start_date)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Section>
+        </>
+      )}
+    </div>
+  );
+}
+
