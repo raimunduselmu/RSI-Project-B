@@ -4,6 +4,7 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '@/lib/api';
+import { useAuth } from '@/context/AuthContext';
 import { Alert, Badge, Button, Input, Spinner } from '@/components/ui';
 import { PageHeader } from '@/components/shared/PageHeader';
 
@@ -57,6 +58,12 @@ function today() {
 }
 
 export default function CashPage() {
+  const { user } = useAuth();
+
+  // Hak akses mengikuti middleware backend.
+  const canCreate = user?.roles.includes('Bendahara') ?? false;
+  const canApprove = user?.roles.includes('PHT') ?? false;
+
   const [transactions, setTransactions] = useState<CashTransaction[]>([]);
   const [budgets, setBudgets] = useState<Budget[]>([]);
 
@@ -157,8 +164,13 @@ export default function CashPage() {
   async function handleCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (!category.trim() || Number(amount) <= 0) {
-      setError('Kategori dan nominal transaksi harus diisi dengan benar.');
+    if (category.trim().length < 2 || category.trim().length > 100) {
+      setError('Kategori harus terdiri dari 2–100 karakter.');
+      return;
+    }
+
+    if (Number(amount) <= 0) {
+      setError('Nominal transaksi harus lebih dari 0.');
       return;
     }
 
@@ -228,6 +240,11 @@ export default function CashPage() {
   }
 
   async function handleDecision(id: string, approve: boolean) {
+    if (!canApprove) {
+      setError('Hanya PHT yang dapat menyetujui atau menolak transaksi.');
+      return;
+    }
+
     const reason = rejectReasons[id]?.trim() ?? '';
 
     if (!approve && reason.length < 3) {
@@ -303,9 +320,11 @@ export default function CashPage() {
         subtitle="Pencatatan dan pengelolaan transaksi keuangan"
         code="SCR-25"
         actions={
-          <Button onClick={() => setShowForm((value) => !value)}>
-            {showForm ? 'Tutup Form' : 'Tambah Transaksi'}
-          </Button>
+          canCreate ? (
+            <Button onClick={() => setShowForm((value) => !value)}>
+              {showForm ? 'Tutup Form' : 'Tambah Transaksi'}
+            </Button>
+          ) : undefined
         }
       />
 
@@ -321,7 +340,7 @@ export default function CashPage() {
         </div>
       )}
 
-      {showForm && (
+      {showForm && canCreate && (
         <section className="mb-6 rounded-xl border border-stone-200 bg-white p-5">
           <h2 className="mb-4 font-semibold text-stone-800">
             Catat Transaksi Baru
@@ -674,7 +693,8 @@ export default function CashPage() {
                   </td>
 
                   <td className="p-3">
-                    {item.status === 'MENUNGGU_PERSETUJUAN' ? (
+                    {canApprove &&
+                    item.status === 'MENUNGGU_PERSETUJUAN' ? (
                       <div className="min-w-48 space-y-2">
                         <input
                           value={rejectReasons[item.transaction_id] ?? ''}

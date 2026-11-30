@@ -29,6 +29,7 @@ import { requireCronSecret } from './middleware/internalSecret.js';
 import { retryFailedEmails } from './jobs/retryEmail.js';
 import { asyncHandler } from './lib/asyncHandler.js';
 import { ok } from './lib/response.js';
+import { communicationsRoutes } from './modules/communications/communications.routes.js';
 
 export const apiRouter = Router();
 
@@ -54,6 +55,7 @@ apiRouter.use('/documents', documentsRoutes);
 apiRouter.use('/', pastoralRoutes);
 apiRouter.use('/workflows', workflowsRoutes);
 apiRouter.use('/notifications', notificationsRoutes);
+apiRouter.use('/communications', communicationsRoutes); // FSD-2.21 dan FSD-2.38 — Komunikasi
 apiRouter.use('/settings', settingsRoutes);
 apiRouter.use('/public', publicRoutes);
 apiRouter.use('/admin', auditRoutes);

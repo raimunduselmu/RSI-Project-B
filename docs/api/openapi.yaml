@@ -29,6 +29,83 @@ components:
         error_code: { type: string, example: ERR-LOAN-01 }
         message: { type: string }
         details: { type: object, additionalProperties: { type: array, items: { type: string } } }
+        DonorInput:
+      type: object
+      required: [donor_name]
+      properties:
+        donor_name:
+          type: string
+          maxLength: 150
+        phone:
+          type: string
+          nullable: true
+          maxLength: 20
+        email:
+          type: string
+          format: email
+          nullable: true
+          maxLength: 150
+        consent_public:
+          type: boolean
+          default: false
+
+    DonationInput:
+      type: object
+      required: [donation_type, received_date]
+      properties:
+        donation_type:
+          type: string
+          enum: [PERSEMBAHAN, UANG, BARANG]
+        donor_id:
+          type: integer
+          minimum: 1
+        new_donor:
+          $ref: '#/components/schemas/DonorInput'
+        consent_public:
+          type: boolean
+          description: Pembaruan consent donatur lama jika dikirim eksplisit
+        amount:
+          type: number
+          exclusiveMinimum: true
+          minimum: 0
+        item_name:
+          type: string
+          maxLength: 150
+        item_category_id:
+          type: integer
+          minimum: 1
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 500
+          default: 1
+        received_date:
+          type: string
+          format: date
+        note:
+          type: string
+          maxLength: 1000
+
+    DonationCorrectionInput:
+      type: object
+      required: [reason, corrected_data]
+      properties:
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 255
+        corrected_data:
+          type: object
+          minProperties: 1
+          additionalProperties: false
+          properties:
+            amount:
+              type: number
+              exclusiveMinimum: true
+              minimum: 0
+            note:
+              type: string
+              maxLength: 1000
     AssetInput:
       type: object
       required: [asset_name, category_id, location_text, source_type, acquired_date]
@@ -1309,3 +1386,745 @@ paths:
 
         '422':
           description: ERR-VAL-01 — Input tidak valid; ERR-VAL-04 — Tanggal riwayat di masa depan.
+    /donors:
+    get:
+      tags: [Keuangan]
+      summary: Daftar donatur (FSD-2.32)
+      description: Bendahara, Admin, dan PHT. Mendukung q, page, dan per_page.
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PerPage' }
+      responses:
+        '200':
+          description: Daftar donatur
+        '403':
+          description: ERR-AUTH-03
+
+    post:
+      tags: [Keuangan]
+      summary: Tambah donatur (FSD-2.32 AF-2)
+      description: Hanya Bendahara dan Admin.
+      security: [{ cookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DonorInput'
+      responses:
+        '201':
+          description: Donatur dibuat
+        '422':
+          description: ERR-VAL-01
+
+  /donations:
+    get:
+      tags: [Keuangan]
+      summary: Daftar persembahan dan donasi (FSD-2.32)
+      description: Bendahara, Admin, dan PHT. Mendukung pencarian, jenis, periode, rentang tanggal, dan paginasi.
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+        - { name: donation_type, in: query, schema: { type: string, enum: [PERSEMBAHAN, UANG, BARANG] } }
+        - { name: period_id, in: query, schema: { type: integer } }
+        - { name: date_from, in: query, schema: { type: string, format: date } }
+        - { name: date_to, in: query, schema: { type: string, format: date } }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PerPage' }
+      responses:
+        '200':
+          description: Daftar penerimaan
+        '403':
+          description: ERR-AUTH-03
+
+    post:
+      tags: [Keuangan]
+      summary: Catat persembahan atau donasi (FSD-2.32)
+      description: >
+        Bendahara dan Admin. Donasi uang/persembahan otomatis membuat kas masuk.
+        Donasi barang membuat aset per unit dalam satu transaksi.
+        Lokasi awal ditandai Belum ditentukan untuk dilengkapi Sarpras.
+      security: [{ cookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DonationInput'
+      responses:
+        '201':
+          description: Donasi tercatat
+        '409':
+          description: ERR-DATA-04 — Periode telah diarsipkan
+        '422':
+          description: ERR-VAL-01 atau ERR-VAL-08
+        '503':
+          description: ERR-SYS-01
+
+  /donations/{id}/corrections:
+    get:
+      tags: [Keuangan]
+      summary: Riwayat jurnal koreksi donasi (FSD-2.32 AF-1)
+      description: Bendahara, Admin, dan PHT dapat melihat seluruh koreksi secara kronologis.
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/UuidId' }
+      responses:
+        '200':
+          description: Riwayat koreksi
+        '404':
+          description: ERR-DATA-01
+
+    post:
+      tags: [Keuangan]
+      summary: Catat jurnal koreksi donasi (FSD-2.32 AF-1)
+      description: Catatan donasi awal tidak diubah atau dihapus. Koreksi nominal menghasilkan transaksi kas penyesuaian.
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/UuidId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DonationCorrectionInput'
+      responses:
+        '201':
+          description: Jurnal koreksi dibuat
+        '404':
+          description: ERR-DATA-01 — Donasi tidak ditemukan
+        '409':
+          description: ERR-DATA-04 — Periode telah diarsipkan
+        '422':
+          description: ERR-VAL-01 atau ERR-VAL-08
+  /public/donor-transparency:
+    get:
+      tags: [Publik]
+      summary: Dashboard transparansi donatur (FSD-2.18)
+      description: |
+        Mengembalikan ringkasan aset donasi/hibah, daftar aset terpaginasikan,
+        serta ringkasan keuangan per periode.
+
+        Nama donatur hanya ditampilkan apabila consent_public = true.
+        Selain itu, identitas ditampilkan sebagai Anonim.
+
+        Filter donor_name berlaku pada daftar dan ringkasan aset.
+        Ringkasan keuangan tidak difilter berdasarkan nama donatur.
+
+        total_cash_expenses merupakan agregat kas keluar yang disetujui
+        per periode, bukan pelacakan penggunaan donasi tertentu.
+      parameters:
+        - name: donor_name
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 150
+
+        - name: year
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1000
+            maximum: 9999
+            example: 2026
+
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+
+      responses:
+        '200':
+          description: |
+            {
+              status: success,
+              data: {
+                summary,
+                assets: [...],
+                financial_summary: [...]
+              },
+              meta: {
+                current_page,
+                per_page,
+                total,
+                last_page
+              }
+            }
+
+        '404':
+          description: ERR-DATA-01 — Data tidak ditemukan
+
+        '422':
+          description: ERR-VAL-01 — Filter tidak valid
+  /liturgy-schedules:
+    get:
+      tags: [Liturgi]
+      summary: Daftar jadwal ibadah (FSD-2.27)
+      description: Publik hanya melihat jadwal TERBIT. Pengelola dapat melihat DRAFT dan BATAL.
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+        - name: month
+          in: query
+          schema:
+            type: string
+            pattern: '^\d{4}-(0[1-9]|1[0-2])$'
+        - name: room_id
+          in: query
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Daftar jadwal berhasil diperoleh
+        '422':
+          description: Parameter tidak valid
+
+    post:
+      tags: [Liturgi]
+      summary: Membuat jadwal ibadah (FSD-2.27)
+      security:
+        - cookieAuth: []
+      description: Membuat jadwal DRAFT. repeat_until menghasilkan jadwal mingguan.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - title
+                - worship_type
+                - room_id
+                - start_at
+                - end_at
+              properties:
+                title:
+                  type: string
+                  maxLength: 150
+                worship_type:
+                  type: string
+                  enum: [MISA, IBADAH, DOA, LAINNYA]
+                room_id:
+                  type: integer
+                start_at:
+                  type: string
+                  format: date-time
+                end_at:
+                  type: string
+                  format: date-time
+                celebrant_id:
+                  type: string
+                  format: uuid
+                  nullable: true
+                worship_order:
+                  type: string
+                repeat_until:
+                  type: string
+                  format: date
+      responses:
+        '201':
+          description: Jadwal berhasil dibuat
+        '409':
+          description: Jadwal bentrok (ERR-LOAN-01)
+        '422':
+          description: Validasi gagal
+
+  /liturgy-schedules/{id}:
+    get:
+      tags: [Liturgi]
+      summary: Detail jadwal dan tata ibadah
+      parameters:
+        - $ref: '#/components/parameters/UuidId'
+      responses:
+        '200':
+          description: Detail berhasil diperoleh
+        '404':
+          description: Jadwal tidak ditemukan
+
+    patch:
+      tags: [Liturgi]
+      summary: Memperbarui jadwal
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UuidId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                worship_type:
+                  type: string
+                  enum: [MISA, IBADAH, DOA, LAINNYA]
+                room_id:
+                  type: integer
+                start_at:
+                  type: string
+                  format: date-time
+                end_at:
+                  type: string
+                  format: date-time
+                celebrant_id:
+                  type: string
+                  format: uuid
+                  nullable: true
+                status:
+                  type: string
+                  enum: [BATAL]
+      responses:
+        '200':
+          description: Jadwal diperbarui
+        '409':
+          description: Jadwal bentrok atau periode diarsipkan
+
+  /liturgy-schedules/{id}/publish:
+    post:
+      tags: [Liturgi]
+      summary: Menerbitkan jadwal (FSD-2.27)
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UuidId'
+      responses:
+        '200':
+          description: Jadwal diterbitkan dan pengumuman dibuat
+        '404':
+          description: Jadwal tidak ditemukan
+        '409':
+          description: Status atau jadwal tidak memenuhi syarat
+
+  /liturgy-schedules/{id}/worship-order:
+    patch:
+      tags: [Liturgi]
+      summary: Mengubah tata ibadah (BR-67)
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UuidId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content]
+              properties:
+                content:
+                  type: string
+      responses:
+        '200':
+          description: Tata ibadah diperbarui
+        '409':
+          description: Periode sudah diarsipkan
+
+  /liturgy-role-types:
+    get:
+      tags: [Liturgi]
+      summary: Daftar jenis petugas (FSD-2.28)
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: Daftar jenis petugas
+
+    post:
+      tags: [Liturgi]
+      summary: Menambah jenis petugas
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role_name]
+              properties:
+                role_name:
+                  type: string
+                  maxLength: 150
+                description:
+                  type: string
+      responses:
+        '201':
+          description: Jenis petugas dibuat
+        '409':
+          description: Jenis petugas sudah terdaftar
+
+  /liturgy-schedules/{id}/assignments:
+    get:
+      tags: [Liturgi]
+      summary: Daftar penugasan pada jadwal
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UuidId'
+      responses:
+        '200':
+          description: Daftar penugasan
+
+  /liturgy-assignments:
+    post:
+      tags: [Liturgi]
+      summary: Menugaskan petugas (FSD-2.28)
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - schedule_id
+                - role_type_id
+                - member_id
+              properties:
+                schedule_id:
+                  type: string
+                  format: uuid
+                role_type_id:
+                  type: integer
+                member_id:
+                  type: string
+                  format: uuid
+      responses:
+        '201':
+          description: Petugas berhasil ditugaskan
+        '409':
+          description: Bentrok penugasan (ERR-LIT-01)
+        '404':
+          description: Data tidak ditemukan
+
+  /liturgy-assignments/rolling:
+    post:
+      tags: [Liturgi]
+      summary: Membuat rolling petugas (BR-69)
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - role_type_id
+                - roll_start
+                - roll_end
+              properties:
+                role_type_id:
+                  type: integer
+                roll_start:
+                  type: string
+                  format: date
+                roll_end:
+                  type: string
+                  format: date
+      responses:
+        '201':
+          description: Rolling berhasil dibuat
+        '409':
+          description: Tidak tersedia petugas tanpa bentrok
+
+  /liturgy-assignments/summary:
+    get:
+      tags: [Liturgi]
+      summary: Rekap penugasan per umat (FSD-2.28 AF-2)
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: period_id
+          in: query
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Rekap penugasan berhasil diperoleh
+
+  /liturgy-assignments/{id}/confirmation:
+    patch:
+      tags: [Liturgi]
+      summary: Mencatat konfirmasi petugas
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UuidId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirm_status]
+              properties:
+                confirm_status:
+                  type: string
+                  enum: [BERSEDIA, MENOLAK]
+      responses:
+        '200':
+          description: Konfirmasi dicatat
+        '409':
+          description: Konfirmasi sudah diproses
+
+components:
+  schemas:
+    LiturgyError:
+      type: object
+      properties:
+        status:
+          type: string
+          example: error
+        error_code:
+          type: string
+          example: ERR-LIT-01
+        message:
+          type: string
+
+  parameters:
+    UuidId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  /announcements:
+    get:
+      tags: [Komunikasi]
+      summary: Daftar pengumuman terbit
+      description: Endpoint publik untuk melihat pengumuman yang sudah diterbitkan.
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: per_page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 15
+      responses:
+        '200':
+          description: Daftar pengumuman publik.
+
+    post:
+      tags: [Komunikasi]
+      summary: Buat dan jadwalkan pengumuman
+      description: |
+        Admin, Sarpras, PHT, Liturgi, dan Pastor dapat membuat pengumuman.
+        Email dikirim setelah data tersimpan. Kegagalan email dicatat dan
+        dicoba ulang oleh scheduler maksimal tiga kali.
+        WhatsApp tidak dikirim otomatis.
+        PANITIA_NATAL belum tersedia sampai modul FSD-2.20 selesai.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - title
+                - message
+                - channels
+                - target_group
+              properties:
+                title:
+                  type: string
+                  maxLength: 150
+                message:
+                  type: string
+                  maxLength: 1000
+                channels:
+                  type: array
+                  minItems: 1
+                  uniqueItems: true
+                  items:
+                    type: string
+                    enum: [APLIKASI, EMAIL]
+                target_group:
+                  type: string
+                  enum: [PENGURUS, SEMUA_UMAT, MAHASISWA]
+                publish_at:
+                  type: string
+                  example: '2026-12-20T08:00'
+                template_id:
+                  type: integer
+                  minimum: 1
+      responses:
+        '201':
+          description: Pengumuman berhasil disimpan atau dijadwalkan.
+        '422':
+          description: Data pengumuman tidak valid.
+
+  /notification-templates:
+    get:
+      tags: [Komunikasi]
+      summary: Daftar templat notifikasi
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: channel
+          in: query
+          schema:
+            type: string
+            enum: [APLIKASI, EMAIL, WHATSAPP]
+      responses:
+        '200':
+          description: Daftar templat notifikasi.
+
+    post:
+      tags: [Komunikasi]
+      summary: Tambah templat notifikasi
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [template_name, channel, body]
+              properties:
+                template_name:
+                  type: string
+                  maxLength: 150
+                channel:
+                  type: string
+                  enum: [APLIKASI, EMAIL, WHATSAPP]
+                body:
+                  type: string
+      responses:
+        '201':
+          description: Templat berhasil dibuat.
+
+  /notification-templates/{id}:
+    patch:
+      tags: [Komunikasi]
+      summary: Ubah templat notifikasi
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                template_name:
+                  type: string
+                  maxLength: 150
+                channel:
+                  type: string
+                  enum: [APLIKASI, EMAIL, WHATSAPP]
+                body:
+                  type: string
+      responses:
+        '200':
+          description: Templat berhasil diperbarui.
+        '404':
+          description: Templat tidak ditemukan.
+
+  /notification-logs:
+    get:
+      tags: [Komunikasi]
+      summary: Daftar log pengiriman notifikasi
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: announcement_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: channel
+          in: query
+          schema:
+            type: string
+            enum: [APLIKASI, EMAIL]
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [PENDING, SENT, FAILED]
+        - name: date_from
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: date_to
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: per_page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 15
+      responses:
+        '200':
+          description: Log pengiriman berhasil diperoleh.
+
+  /members/{id}/notification-consent:
+    patch:
+      tags: [Komunikasi]
+      summary: Ubah persetujuan menerima notifikasi
+      description: |
+        Pengguna dapat memperbarui persetujuan miliknya sendiri.
+        Admin, PHT, dan Pastor dapat membantu pencatatan persetujuan.
+        Nilai default notification_consent adalah false.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [notification_consent]
+              properties:
+                notification_consent:
+                  type: boolean
+      responses:
+        '200':
+          description: Persetujuan berhasil diperbarui.
+        '403':
+          description: Tidak memiliki hak akses.
+        '404':
+          description: Data umat tidak ditemukan.

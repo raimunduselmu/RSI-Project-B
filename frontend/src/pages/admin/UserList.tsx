@@ -1,15 +1,19 @@
 
-// SCR-04 Manajemen Pengguna (FSD-2.3, 2.4) — Template B
-import { useState } from 'react';
+// SCR-04 Manajemen Pengguna (FSD-2.3, 2.4) — Integrasi Backend
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { TableFormPage, TrackingCode } from '@/components/templates';
-import { Alert, Badge, Card, Input, Select, Toggle } from '@/components/ui';
+import { Alert, Badge, Card, Input, Toggle } from '@/components/ui';
+import { api, ApiError } from '@/lib/api';
 
 interface UserRow {
-  id: string;
-  name: string;
+  user_id: string;
+  full_name: string;
   username: string;
+  email?: string | null;
+  phone?: string | null;
+  division?: string | null;
   roles: string[];
-  active: boolean;
+  is_active: boolean;
 }
 
 interface TemporaryPassword {
@@ -17,76 +21,144 @@ interface TemporaryPassword {
   password: string;
 }
 
-// TODO: Ganti dengan useFetch<UserRow[]>('/users')
-const DUMMY: UserRow[] = [
-  { id: '1', name: 'Andi Pratama', username: 'andi.bendahara', roles: ['Bendahara', 'PHT'], active: true },
-  { id: '2', name: 'Fransiskus Adi', username: 'sarpras.adi', roles: ['Sarpras'], active: true },
-  { id: '3', name: 'RD. Paulus Widodo', username: 'romo.paulus', roles: ['Pastor'], active: true },
-  { id: '4', name: 'Clara Wulandari', username: 'clara.liturgi', roles: ['Liturgi'], active: true },
-  { id: '5', name: 'Stefanus Raka', username: 'liturgi.2025', roles: [], active: false },
-];
-
-function generateTemporaryPassword() {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
-  let password = 'Kmk-';
-
-  for (let i = 0; i < 8; i++) {
-    password += chars[Math.floor(Math.random() * chars.length)];
-  }
-
-  return password;
+interface ResetPasswordResponse {
+  temporary_password: string;
 }
 
 export default function UserList() {
+  const [users, setUsers] = useState<UserRow[]>([]);
   const [active, setActive] = useState(true);
+  const [search, setSearch] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [resettingId, setResettingId] = useState<string | null>(null);
   const [tempPassword, setTempPassword] = useState<TemporaryPassword | null>(null);
 
-  const handleResetPassword = (username: string) => {
-    // SIMULASI FRONTEND:
-    // Nantinya password dibuat oleh backend melalui endpoint reset password.
-    setTempPassword({
-      username,
-      password: generateTemporaryPassword(),
-    });
+  const loadUsers = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError('');
+
+      const result = await api.page<UserRow>(
+        '/users?page=1&per_page=100',
+      );
+
+      setUsers(result.data ?? []);
+    } catch (err) {
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : 'Gagal mengambil daftar pengguna.',
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadUsers();
+  }, [loadUsers]);
+
+  const filteredUsers = useMemo(() => {
+    const keyword = search.trim().toLowerCase();
+
+    if (!keyword) return users;
+
+    return users.filter(
+      (user) =>
+        user.full_name.toLowerCase().includes(keyword) ||
+        user.username.toLowerCase().includes(keyword) ||
+        user.roles.some((role) => role.toLowerCase().includes(keyword)),
+    );
+  }, [users, search]);
+
+  const handleResetPassword = async (user: UserRow) => {
+    const confirmed = window.confirm(
+      `Reset password untuk akun ${user.username}? Password lama tidak akan berlaku lagi.`,
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setResettingId(user.user_id);
+      setError('');
+      setTempPassword(null);
+
+      const result = await api.post<ResetPasswordResponse>(
+        `/users/${user.user_id}/reset-password`,
+      );
+
+      if (!result?.temporary_password) {
+        throw new Error('Password sementara tidak ditemukan dalam respons backend.');
+      }
+
+      setTempPassword({
+        username: user.username,
+        password: result.temporary_password,
+      });
+
+      await loadUsers();
+    } catch (err) {
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : err instanceof Error
+            ? err.message
+            : 'Gagal mereset password.',
+      );
+    } finally {
+      setResettingId(null);
+    }
   };
+
+  const activeCount = users.filter((user) => user.is_active).length;
+  const inactiveCount = users.length - activeCount;
 
   return (
     <TableFormPage<UserRow>
       code="SCR-04"
       eyebrow="Administrasi"
       title="Manajemen Pengguna"
-      subtitle="Akun hanya untuk Admin, pengurus, dan Pastor. Umat dan tamu tidak memiliki akun."
+      subtitle="Kelola akun Admin, pengurus, dan Pastor."
       listTitle="Daftar Pengguna"
       listActions={
-        <input
-          className="field !w-56 !py-1.5"
-          placeholder="Cari nama / username"
+        <Input
+        placeholder="Cari nama / username / role"
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
         />
       }
-      rows={DUMMY}
-      rowKey={(u) => u.id}
+      rows={filteredUsers}
+      rowKey={(user) => user.user_id}
       columns={[
         {
           header: 'Nama',
-          cell: (u) => (
-            <span className="font-medium text-ink">{u.name}</span>
+          cell: (user) => (
+            <span className="font-medium text-ink">
+              {user.full_name}
+            </span>
           ),
         },
         {
           header: 'Username',
-          cell: (u) => (
-            <span className="whitespace-nowrap font-mono text-[12.5px]">
-              {u.username}
+          cell: (user) => (
+            <span className="whitespace-nowrap font-mono text-xs">
+              {user.username}
             </span>
           ),
         },
         {
           header: 'Role',
-          cell: (u) =>
-            u.roles.length ? (
+          cell: (user) =>
+            user.roles.length > 0 ? (
               <div className="flex flex-wrap gap-1">
-                {u.roles.map((r) => (
-                  <Badge key={r} status={r} tone="blue" label={r} />
+                {user.roles.map((role) => (
+                  <Badge
+                    key={role}
+                    status={role}
+                    tone="blue"
+                    label={role}
+                  />
                 ))}
               </div>
             ) : (
@@ -95,132 +167,100 @@ export default function UserList() {
         },
         {
           header: 'Status',
-          cell: (u) => (
-            <Badge status={u.active ? 'AKTIF' : 'NONAKTIF'} />
+          cell: (user) => (
+            <Badge
+              status={user.is_active ? 'AKTIF' : 'NONAKTIF'}
+            />
           ),
         },
         {
           header: 'Aksi',
-          cell: (u) =>
-            u.active ? (
-              <span className="flex gap-3 whitespace-nowrap font-mono text-xs">
-                <button
-                  type="button"
-                  className="text-ink/70 hover:text-ink"
-                >
-                  Ubah
-                </button>
-                <button
-                  type="button"
-                  className="text-brand-700 hover:text-brand-700"
-                  onClick={() => handleResetPassword(u.username)}
-                >
-                  Reset Password
-                </button>
-              </span>
-            ) : (
+          cell: (user) =>
+            user.is_active ? (
               <button
                 type="button"
-                className="font-mono text-xs text-brand-700 hover:text-ink"
+                disabled={resettingId === user.user_id}
+                className="whitespace-nowrap font-mono text-xs text-brand-700 hover:text-ink disabled:opacity-50"
+                onClick={() => void handleResetPassword(user)}
               >
-                Aktifkan
+                {resettingId === user.user_id
+                  ? 'Memproses...'
+                  : 'Reset Password'}
               </button>
+            ) : (
+              <span className="text-xs text-ink/50">
+                Akun nonaktif
+              </span>
             ),
         },
       ]}
       afterTable={
-        tempPassword && (
-          <Card
-            title={`Password Sementara — ${tempPassword.username}`}
-            className="ring-1 ring-amber-300/30"
-          >
-            <p className="mb-3 text-sm text-ink/65">
-              Password sementara hanya ditampilkan setelah proses reset.
-              Sampaikan secara langsung kepada pengguna.
+        <>
+          {loading && (
+            <p className="py-4 text-sm text-ink/60">
+              Memuat daftar pengguna...
             </p>
+          )}
 
-            <TrackingCode code={tempPassword.password} />
+          {error && (
+            <Alert tone="warning">
+              {error}
+            </Alert>
+          )}
 
-            <div className="mt-4">
-              <Alert tone="warning">
-                Pengguna wajib mengganti password sementara ini saat login
-                berikutnya.
-              </Alert>
-            </div>
+          {!loading && !error && filteredUsers.length === 0 && (
+            <p className="py-4 text-sm text-ink/60">
+              Tidak ada pengguna yang ditemukan.
+            </p>
+          )}
 
-            <div className="mt-4 flex justify-end">
-              <button
-                type="button"
-                className="text-sm font-medium text-ink/70 hover:text-ink"
-                onClick={() => setTempPassword(null)}
-              >
-                Tutup
-              </button>
-            </div>
-          </Card>
-        )
+          <div className="mt-4 flex flex-wrap gap-4 text-sm text-ink/65">
+            <span>Total pengguna: {users.length}</span>
+            <span>Aktif: {activeCount}</span>
+            <span>Nonaktif: {inactiveCount}</span>
+          </div>
+
+          {tempPassword && (
+            <Card
+              title={`Password Sementara — ${tempPassword.username}`}
+              className="mt-4 ring-1 ring-amber-300/30"
+            >
+              <p className="mb-3 text-sm text-ink/65">
+                Password ini berasal dari backend. Sampaikan secara
+                langsung kepada pengguna yang bersangkutan.
+              </p>
+
+              <TrackingCode code={tempPassword.password} />
+
+              <div className="mt-4">
+                <Alert tone="warning">
+                  Pengguna wajib mengganti password sementara ini
+                  saat login berikutnya.
+                </Alert>
+              </div>
+
+              <div className="mt-4 flex justify-end">
+                <button
+                  type="button"
+                  className="text-sm font-medium text-ink/70 hover:text-ink"
+                  onClick={() => setTempPassword(null)}
+                >
+                  Tutup
+                </button>
+              </div>
+            </Card>
+          )}
+        </>
       }
       formTitle="Tambah Pengurus"
-      submitLabel="Simpan & Buat Password Sementara"
+      submitLabel="Simpan Pengguna"
       form={
         <>
-          <Input
-            no={1}
-            label="Nama Lengkap"
-            required
-            maxLength={100}
-            defaultValue="Andi Pratama"
-          />
-
-          <Input
-            no={2}
-            label="Username"
-            required
-            minLength={4}
-            maxLength={50}
-            hint="4–50 karakter, unik"
-            defaultValue="andi.bendahara"
-          />
-
-          <Input
-            no={3}
-            label="Email"
-            type="email"
-            hint="Opsional, untuk notifikasi"
-            defaultValue="andi.pratama@student.uns.ac.id"
-          />
-
-          <Input
-            no={4}
-            label="Telepon"
-            defaultValue="081234500011"
-          />
-
-          <Select
-            no={5}
-            label="Jabatan & Periode"
-            hint="Role diberikan otomatis sesuai divisi jabatan"
-            options={[
-              'Bendahara I · Divisi Keuangan · 2026/2027',
-              'Kepala Divisi · Sarana Prasarana · 2026/2027',
-              'Koordinator · Liturgi · 2026/2027',
-              'Ketua · PHT · 2026/2027',
-            ]}
-          />
-
-          <div className="space-y-1.5">
-            <p className="field-label">Role Tambahan</p>
-            <div className="flex gap-5 text-sm text-ink/85">
-              <label className="flex items-center gap-2">
-                <input type="checkbox" className="check" />
-                Admin
-              </label>
-              <label className="flex items-center gap-2">
-                <input type="checkbox" className="check" />
-                Pastor
-              </label>
-            </div>
-          </div>
+          <p className="text-sm text-ink/60">
+            Form tambah pengguna belum dihubungkan ke endpoint
+            pembuatan akun. Gunakan fitur reset password untuk
+            pengujian akun yang sudah tersedia.
+          </p>
 
           <Toggle
             checked={active}

@@ -14,28 +14,29 @@ interface MonthlyReport {
 }
 
 interface CategoryReport {
-  kategori?: string;
-  category?: string;
-  masuk?: number;
-  keluar?: number;
-  total_masuk?: number;
-  total_keluar?: number;
+  transaction_type: 'MASUK' | 'KELUAR';
+  category: string;
+  total: number;
+  jumlah: number;
 }
 
 interface BudgetReport {
-  pos_name?: string;
-  planned_amount?: number;
-  spent_amount?: number;
-  remaining?: number;
-  used_percent?: number;
+  budget_id: number;
+  period_id: number;
+  period_name: string;
+  pos_name: string;
+  planned_amount: number;
+  spent_amount: number;
+  remaining: number;
+  used_percent: number;
 }
 
 interface FinanceReportData {
-  period?: {
-    period_id?: number;
-    period_name?: string;
-    name?: string;
-  } | null;
+  period: {
+    period_id: number;
+    period_name: string;
+    status: string;
+  };
   ringkasan: {
     total_masuk: number;
     total_keluar: number;
@@ -155,9 +156,7 @@ export default function FinanceReport() {
             <div>
               <p className="text-sm text-stone-500">Periode laporan</p>
               <p className="font-semibold text-stone-800">
-                {report.period?.period_name ??
-                  report.period?.name ??
-                  'Periode aktif'}
+                {report.period.period_name}
               </p>
             </div>
 
@@ -273,21 +272,35 @@ export default function FinanceReport() {
                 <div className="space-y-3">
                   {report.per_kategori.map((item, index) => (
                     <div
-                      key={`${item.kategori ?? item.category ?? 'kategori'}-${index}`}
+                      key={`${item.transaction_type}-${item.category}-${index}`}
                       className="rounded-lg border border-stone-100 p-3"
                     >
-                      <p className="mb-2 font-medium text-stone-800">
-                        {item.kategori ?? item.category ?? 'Tanpa kategori'}
-                      </p>
+                      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                        <p className="font-medium text-stone-800">
+                          {item.category}
+                        </p>
+                        <Badge
+                          status={item.transaction_type}
+                          label={
+                            item.transaction_type === 'MASUK'
+                              ? 'Kas Masuk'
+                              : 'Kas Keluar'
+                          }
+                        />
+                      </div>
 
                       <div className="flex flex-wrap justify-between gap-2 text-sm">
-                        <span className="text-emerald-600">
-                          Masuk:{' '}
-                          {rupiah(item.masuk ?? item.total_masuk ?? 0)}
+                        <span
+                          className={
+                            item.transaction_type === 'MASUK'
+                              ? 'text-emerald-600'
+                              : 'text-red-600'
+                          }
+                        >
+                          Total: {rupiah(item.total)}
                         </span>
-                        <span className="text-red-600">
-                          Keluar:{' '}
-                          {rupiah(item.keluar ?? item.total_keluar ?? 0)}
+                        <span className="text-stone-500">
+                          {item.jumlah} transaksi
                         </span>
                       </div>
                     </div>
@@ -307,20 +320,20 @@ export default function FinanceReport() {
                 </p>
               ) : (
                 <div className="space-y-4">
-                  {report.anggaran.map((item, index) => {
+                  {report.anggaran.map((item) => {
                     const percent = Math.min(
                       100,
                       Math.max(0, Number(item.used_percent) || 0),
                     );
 
                     return (
-                      <div key={`${item.pos_name ?? 'anggaran'}-${index}`}>
+                      <div key={item.budget_id}>
                         <div className="mb-1 flex justify-between gap-2 text-sm">
                           <span className="font-medium text-stone-800">
-                            {item.pos_name ?? 'Pos anggaran'}
+                            {item.pos_name}
                           </span>
                           <span className="text-stone-500">
-                            {percent.toFixed(0)}%
+                            {Number(item.used_percent).toFixed(1)}%
                           </span>
                         </div>
 
@@ -333,14 +346,15 @@ export default function FinanceReport() {
 
                         <div className="mt-1 flex justify-between gap-2 text-xs text-stone-500">
                           <span>
-                            Terpakai:{' '}
-                            {rupiah(item.spent_amount ?? 0)}
+                            Terpakai: {rupiah(item.spent_amount)}
                           </span>
                           <span>
-                            Anggaran:{' '}
-                            {rupiah(item.planned_amount ?? 0)}
+                            Anggaran: {rupiah(item.planned_amount)}
                           </span>
                         </div>
+                        <p className="mt-1 text-xs text-stone-500">
+                          Sisa: {rupiah(item.remaining)}
+                        </p>
                       </div>
                     );
                   })}
