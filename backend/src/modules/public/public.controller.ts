@@ -9,6 +9,7 @@ import type {
 
 import * as service from './public.service.js';
 import * as settings from '../settings/settings.service.js';
+import { sendStoredFile } from '../../lib/storage.js';
 
 /** GET /settings — Parameter publik (FSD-2.45) */
 export const getSettings = asyncHandler(
