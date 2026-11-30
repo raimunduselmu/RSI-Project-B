@@ -1,24 +1,52 @@
-import { EMAIL_RETRY } from '../config/constants.js';
-import { pool } from '../db/client.js';
-import { sendMail } from '../lib/mailer.js';
-import { emailDevMode } from '../lib/notify.js';
+// FSD-2.21 — Retry email FAILED/PENDING.
+// BR-49 dan BR-113.
+// Maksimal 3 percobaan.
 
-/** Kirim ulang email FAILED/PENDING (maks 3 percobaan, BR-113). */
-export async function retryFailedEmails() {
-  if (emailDevMode()) return 0; // SMTP belum diatur: tidak ada yang bisa dikirim ulang
-  const { recordset } = await pool.request().input('max', EMAIL_RETRY.MAX_ATTEMPTS).query(`
-    SELECT TOP 20 log_id, recipient, subject, body FROM notification_logs
-    WHERE channel = N'EMAIL' AND status IN (N'PENDING', N'FAILED') AND attempts < @max
-    ORDER BY created_at`);
-  for (const m of recordset) {
-    try {
-      await sendMail({ to: m.recipient, subject: m.subject ?? '(tanpa judul)', html: m.body ?? '' });
-      await pool.request().input('id', m.log_id).query(
-        `UPDATE notification_logs SET status = N'SENT', attempts = attempts + 1, sent_at = SYSUTCDATETIME() WHERE log_id = @id`);
-    } catch (e) {
-      await pool.request().input('id', m.log_id).input('err', String((e as Error).message).slice(0, 255)).query(
-        `UPDATE notification_logs SET status = N'FAILED', attempts = attempts + 1, last_error = @err WHERE log_id = @id`);
+import { query } from '../lib/sql.js';
+import {
+  deliverEmailLog,
+  emailDevMode,
+} from '../lib/emailDelivery.js';
+
+export async function retryFailedEmails(): Promise<number> {
+  if (emailDevMode()) {
+    return 0;
+  }
+
+  const logs = await query<{ log_id: string }>(
+    `
+      SELECT TOP (20)
+        log_id
+
+      FROM dbo.notification_logs
+
+      WHERE channel = N'EMAIL'
+        AND status IN (N'PENDING', N'FAILED')
+        AND attempts < 3
+        AND (
+          locked_at IS NULL
+          OR locked_at < DATEADD(
+            MINUTE,
+            -10,
+            SYSUTCDATETIME()
+          )
+        )
+
+      ORDER BY created_at ASC
+    `,
+  );
+
+  let processed = 0;
+
+  for (const log of logs) {
+    // Penguncian sesungguhnya dilakukan secara atomik
+    // di deliverEmailLog(), bukan pada SELECT di atas.
+    const attempted = await deliverEmailLog(log.log_id);
+
+    if (attempted) {
+      processed++;
     }
   }
-  return recordset.length;
+
+  return processed;
 }
