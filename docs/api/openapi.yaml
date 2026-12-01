@@ -2128,3 +2128,412 @@ components:
           description: Tidak memiliki hak akses.
         '404':
           description: Data umat tidak ditemukan.
+
+  /document-categories:
+    get:
+      tags:
+        - Documents
+      summary: Daftar kategori dokumen
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Kategori dokumen berhasil diperoleh
+        "401":
+          description: Belum login
+        "403":
+          description: Role tidak memiliki akses
+
+  /documents:
+    get:
+      tags:
+        - Documents
+      summary: Cari dan daftar dokumen arsip
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: q
+          schema:
+            type: string
+            maxLength: 100
+        - in: query
+          name: category_id
+          schema:
+            type: integer
+        - in: query
+          name: event_id
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: period_id
+          schema:
+            type: integer
+        - in: query
+          name: classification
+          schema:
+            type: string
+            enum: [UMUM, INTERNAL, RAHASIA]
+        - in: query
+          name: page
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - in: query
+          name: per_page
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 15
+      responses:
+        "200":
+          description: Daftar dokumen dan metadata pagination
+        "401":
+          description: Belum login
+        "403":
+          description: Role tidak memiliki akses
+
+    post:
+      tags:
+        - Documents
+      summary: Unggah dokumen versi pertama
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+                - title
+                - category_id
+                - classification
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: PDF/JPG/PNG/DOCX maksimal 10 MB
+                title:
+                  type: string
+                  maxLength: 150
+                category_id:
+                  type: integer
+                document_no:
+                  type: string
+                  maxLength: 100
+                document_date:
+                  type: string
+                  format: date
+                event_id:
+                  type: string
+                  format: uuid
+                  nullable: true
+                period_id:
+                  type: integer
+                  nullable: true
+                classification:
+                  type: string
+                  enum: [UMUM, INTERNAL, RAHASIA]
+                allowed_roles:
+                  type: string
+                  description: JSON array role, wajib untuk RAHASIA
+                  example: '["PHT","Pastor"]'
+      responses:
+        "201":
+          description: Dokumen dan versi pertama berhasil dibuat
+        "422":
+          description: Validasi metadata atau file gagal
+        "403":
+          description: Role tidak memiliki akses
+
+  /documents/{id}:
+    get:
+      tags:
+        - Documents
+      summary: Detail dokumen dan riwayat versi
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Detail dokumen dan daftar versi
+        "404":
+          description: Dokumen tidak ditemukan atau tidak dapat diakses
+
+  /documents/{id}/versions:
+    post:
+      tags:
+        - Documents
+      summary: Unggah versi baru dokumen
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: PDF/JPG/PNG/DOCX maksimal 10 MB
+      responses:
+        "201":
+          description: Versi baru berhasil disimpan
+        "404":
+          description: Dokumen tidak ditemukan atau tidak dapat diakses
+        "409":
+          description: Dokumen terkait periode ARSIP tidak dapat diubah
+
+  /documents/{id}/download:
+    get:
+      tags:
+        - Documents
+      summary: Unduh versi dokumen
+      description: Tanpa version_no, sistem mengunduh versi terbaru.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: version_no
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: File dokumen
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "404":
+          description: Dokumen atau versi tidak ditemukan
+        "403":
+          description: Role tidak memiliki akses
+
+  /admin/audit-logs:
+    get:
+      tags:
+        - Administration
+      summary: Daftar dan pencarian audit log
+      description: >
+        Menampilkan riwayat aktivitas dan perubahan data.
+        Hanya Admin, Sarpras, dan PHT yang dapat mengakses.
+        Seluruh hasil bersifat read-only.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: user_email
+          required: false
+          description: Pencarian sebagian email pengguna
+          schema:
+            type: string
+            maxLength: 150
+          example: admin@kmk.uns.ac.id
+
+        - in: query
+          name: action_type
+          required: false
+          description: Filter berdasarkan jenis aksi
+          schema:
+            type: string
+            maxLength: 50
+          example: LOGIN_FAILED
+
+        - in: query
+          name: ip_address
+          required: false
+          description: Filter berdasarkan alamat IP
+          schema:
+            type: string
+            maxLength: 45
+          example: 192.168.1.10
+
+        - in: query
+          name: date_from
+          required: false
+          description: Tanggal awal YYYY-MM-DD
+          schema:
+            type: string
+            format: date
+          example: "2026-11-01"
+
+        - in: query
+          name: date_to
+          required: false
+          description: Tanggal akhir YYYY-MM-DD, inklusif
+          schema:
+            type: string
+            format: date
+          example: "2026-11-30"
+
+        - in: query
+          name: page
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+
+        - in: query
+          name: per_page
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 15
+
+      responses:
+        "200":
+          description: Daftar audit log berhasil diperoleh
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: success
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/AuditLog"
+                  meta:
+                    $ref: "#/components/schemas/AuditLogPagination"
+
+        "401":
+          description: Belum login
+
+        "403":
+          description: Role tidak memiliki akses
+
+        "422":
+          description: Filter atau rentang tanggal tidak valid
+
+  /admin/audit-logs/{id}:
+    get:
+      tags:
+        - Administration
+      summary: Detail audit log
+      description: >
+        Mengambil satu riwayat audit beserta nilai sebelum
+        dan sesudah perubahan. Tidak mengubah data audit.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+
+      responses:
+        "200":
+          description: Detail audit log berhasil diperoleh
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: success
+                  data:
+                    $ref: "#/components/schemas/AuditLog"
+
+        "401":
+          description: Belum login
+
+        "403":
+          description: Role tidak memiliki akses
+
+        "404":
+          description: Audit log tidak ditemukan
+
+components:
+  schemas:
+    AuditLog:
+      type: object
+      properties:
+        log_id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        user_email:
+          type: string
+          nullable: true
+        username:
+          type: string
+          nullable: true
+        full_name:
+          type: string
+          nullable: true
+        role_names:
+          type: string
+          nullable: true
+        action_type:
+          type: string
+        resource_type:
+          type: string
+          nullable: true
+        resource_id:
+          type: string
+          nullable: true
+        old_values:
+          type: string
+          nullable: true
+          description: JSON state sebelum perubahan
+        new_values:
+          type: string
+          nullable: true
+          description: JSON state sesudah perubahan
+        ip_address:
+          type: string
+          nullable: true
+
+    AuditLogPagination:
+      type: object
+      properties:
+        current_page:
+          type: integer
+        per_page:
+          type: integer
+        total:
+          type: integer
+        last_page:
+          type: integer
+
