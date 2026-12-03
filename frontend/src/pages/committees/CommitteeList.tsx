@@ -1,79 +1,84 @@
 // SCR-17 Profil Kepanitiaan Proker Utama (FSD-2.20) — Template B
-import { useState } from 'react';
+// Data: GET /events?main_only=true (maks. 3 proker utama per periode) · GET /events/:id (panitia)
+// Proker utama ditandai di menu Kegiatan (isian "Proker Utama"); halaman ini menampilkan profil kepanitiaannya.
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { PageHeader } from '@/components/shared/PageHeader';
-import { Badge, Button, Card, Input, Select, Table } from '@/components/ui';
-
-interface Member {
-  name: string;
-  role: string;
-  division: string;
-  phone: string;
-}
-
-// TODO: ganti dengan useFetch('/committees') dan POST /committees
-const PROGRAMS = [
-  { no: 1, name: 'Natal Bersama KMK UNS 2026', date: '01/12 – 20/12/2026', lead: 'Yosef Hendra' },
-  { no: 2, name: 'Retret Mahasiswa 2026', date: '05/12 – 06/12/2026', lead: 'Agnes Sari' },
-  { no: 3, name: 'Bakti Sosial Paskah', date: 'Maret 2027', lead: '—' },
-];
+import { Alert, Badge, Button, Card, InfoGrid, Table } from '@/components/ui';
+import { useFetch } from '@/hooks/useFetch';
+import { rentang, typeLabel, type EventDetail, type EventRow } from '@/lib/events';
+import { rupiah } from '@/lib/format';
 
 export default function CommitteeList() {
-  const [members, setMembers] = useState<Member[]>([
-    { name: 'Yosef Hendra', role: 'Ketua', division: '—', phone: '0813xxxx' },
-    { name: 'Agnes Sari', role: 'Sekretaris', division: '—', phone: '0857xxxx' },
-    { name: 'Petrus Dimas', role: 'Koordinator', division: 'Acara', phone: '0821xxxx' },
-    { name: 'Lucia Rani', role: 'Koordinator', division: 'Konsumsi', phone: '0896xxxx' },
-  ]);
+  const nav = useNavigate();
+  const { data: programs, error } = useFetch<EventRow[]>('/events?main_only=true');
+  const [selId, setSelId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!selId && programs?.length) setSelId(programs[0].event_id);
+  }, [programs, selId]);
+  const { data: detail } = useFetch<EventDetail>(selId ? `/events/${selId}` : null);
+
+  const slots = [1, 2, 3].map((n) => programs?.find((p) => p.program_order === n) ?? null);
 
   return (
     <>
-      <PageHeader code="SCR-17" eyebrow="Kepengurusan" title="Profil Kepanitiaan Proker Utama" subtitle="Maksimal 3 program kerja utama per periode." />
+      <PageHeader
+        code="SCR-17"
+        eyebrow="Kepengurusan"
+        title="Profil Kepanitiaan Proker Utama"
+        subtitle="Maksimal 3 program kerja utama per periode. Tandai proker utama lewat menu Kegiatan."
+        actions={<Button variant="secondary" onClick={() => nav('/events')}>Kelola di Kegiatan →</Button>}
+      />
+      {error && <Alert tone="error">{error.message}</Alert>}
       <div className="mb-6 grid gap-4 md:grid-cols-3">
-        {PROGRAMS.map((p) => (
-          <div key={p.no} className="glass p-5">
-            <div className="flex items-center justify-between">
-              <span className="font-mono text-[11px] text-ink/55">PROKER {p.no}</span>
-              {p.no === 1 && <Badge status="AKTIF" label="Dipilih" tone="blue" />}
+        {slots.map((p, i) =>
+          p ? (
+            <button key={i} type="button" onClick={() => setSelId(p.event_id)} className={`glass p-5 text-left transition ${selId === p.event_id ? 'ring-2 ring-brand-300' : 'hover:-translate-y-0.5'}`}>
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-[11px] text-ink/55">PROKER {i + 1}</span>
+                <Badge status={p.status} />
+              </div>
+              <p className="mt-2 font-display text-xl">{p.event_name}</p>
+              <p className="mt-1 text-xs text-ink/60">
+                {rentang(p.start_at, p.end_at)} · Ketua: {p.pic_name}
+              </p>
+            </button>
+          ) : (
+            <div key={i} className="glass border-dashed p-5 text-ink/45">
+              <span className="font-mono text-[11px]">PROKER {i + 1}</span>
+              <p className="mt-2 text-sm">Belum ditentukan</p>
             </div>
-            <p className="mt-2 font-display text-xl">{p.name}</p>
-            <p className="mt-1 text-xs text-ink/60">
-              {p.date} · Ketua: {p.lead}
-            </p>
-          </div>
-        ))}
+          ),
+        )}
       </div>
-      <Card title="Natal Bersama KMK UNS 2026">
-        <form className="space-y-5" onSubmit={(e) => e.preventDefault()}>
-          <div className="grid gap-4 md:grid-cols-3">
-            <Input no={1} label="Nama Program" required maxLength={150} defaultValue="Natal Bersama KMK UNS 2026" />
-            <Select no={2} label="Urutan Proker" required options={['1', '2', '3']} hint="Unik per periode" />
-            <Input no={3} label="Periode Akademik" required defaultValue="2026/2027" />
-            <Input no={4} label="Tanggal Mulai / Selesai" defaultValue="01/12/2026 – 20/12/2026" />
-            <Input no={5} label="Ketua / Kontak" defaultValue="Yosef Hendra · 0813xxxx" />
-          </div>
-          <div className="space-y-2">
-            <p className="field-label">
-              Anggota <span className="text-rose-600">*</span>
-            </p>
+      {detail && (
+        <Card title={detail.event_name}>
+          <InfoGrid
+            items={[
+              { label: 'Jenis', value: typeLabel(detail.event_type) },
+              { label: 'Periode', value: detail.period_name },
+              { label: 'Waktu', value: rentang(detail.start_at, detail.end_at) },
+              { label: 'Ketua / Kontak', value: `${detail.pic_name}${detail.pic_phone ? ` · ${detail.pic_phone}` : ''}` },
+              { label: 'Anggaran', value: detail.budget == null ? '—' : rupiah(Number(detail.budget)) },
+              { label: 'Status LPJ', value: detail.report_status ?? 'Belum diajukan' },
+            ]}
+          />
+          <div className="mt-5 space-y-2">
+            <p className="field-label">Anggota Panitia ({detail.committee.length})</p>
             <Table
-              rows={members}
-              rowKey={(m, i) => m.name + i}
+              rows={detail.committee}
+              rowKey={(m, i) => m.member_name + i}
+              empty="Belum ada panitia. Tambahkan lewat menu Kegiatan."
               columns={[
-                { header: 'Nama', cell: (m) => <span className="font-medium text-ink">{m.name}</span> },
-                { header: 'Jabatan', cell: (m) => m.role },
-                { header: 'Divisi', cell: (m) => m.division },
-                { header: 'Telepon', cell: (m) => <span className="font-mono text-[12.5px]">{m.phone}</span> },
+                { header: 'Nama', cell: (m) => <span className="font-medium text-ink">{m.member_name}</span> },
+                { header: 'Jabatan', cell: (m) => m.committee_role },
+                { header: 'Seksi', cell: (m) => m.section ?? '—' },
+                { header: 'Telepon', cell: (m) => <span className="font-mono text-[12.5px]">{m.phone ?? '—'}</span> },
               ]}
             />
           </div>
-          <div className="flex justify-between">
-            <Button variant="secondary" size="sm" icon="plus" onClick={() => setMembers([...members, { name: 'Anggota baru', role: 'Anggota', division: '—', phone: '—' }])}>
-              Tambah Anggota
-            </Button>
-            <Button type="submit">Simpan</Button>
-          </div>
-        </form>
-      </Card>
+        </Card>
+      )}
     </>
   );
 }

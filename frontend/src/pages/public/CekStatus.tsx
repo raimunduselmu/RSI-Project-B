@@ -13,10 +13,9 @@ interface StatusResult {
   schedule?: { start_at: string; end_at: string };
 }
 
-/** Peminjaman boleh dibatalkan selama belum diproses lanjut dan waktu mulai belum tiba (sama dengan aturan backend). */
+/** Peminjaman & pendaftaran kegiatan boleh dibatalkan selama belum diproses lanjut dan waktu mulai belum tiba (sama dengan aturan backend). */
 const bisaDibatalkan = (r: StatusResult) =>
-  r.type === 'PEMINJAMAN' &&
-  ['MENUNGGU', 'DISETUJUI'].includes(r.status) &&
+  ((r.type === 'PEMINJAMAN' && ['MENUNGGU', 'DISETUJUI'].includes(r.status)) || (r.type === 'PENDAFTARAN' && r.status === 'TERDAFTAR')) &&
   (!r.schedule || new Date(r.schedule.start_at).getTime() > Date.now());
 
 

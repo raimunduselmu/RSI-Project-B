@@ -5,6 +5,7 @@
 //  - satu divisi hanya boleh punya satu serah terima yang MENUNGGU/DISETUJUI per periode (yang DITOLAK boleh diajukan ulang)
 //  - PHT tidak boleh menyetujui pengajuannya sendiri (kecuali Admin); semua butir harus sudah dicentang sebelum disetujui
 //  - keputusan dicatat ke approval_logs; periode tidak bisa diarsipkan selama masih ada yang MENUNGGU (lihat archivePeriod)
+import { randomUUID } from 'node:crypto';
 import { AppError } from '../../lib/AppError.js';
 import { query, withTransaction } from '../../lib/sql.js';
 import type { AuthUser } from '../../types/express.js';
@@ -84,12 +85,14 @@ export async function create(input: CreateHandoverInput, user: AuthUser, ip?: st
     throw new AppError('ERR-VAL-01', 'Divisi ini sudah punya serah terima yang menunggu atau sudah disetujui', { division_id: ['Sudah ada serah terima untuk divisi ini'] });
   }
 
-  const rows = await withTransaction(user, ip, (tx) =>
-    query<{ handover_id: string }>(
-      `INSERT INTO handovers (period_id, division_id, receiver_name, next_period_name, checklist, notes, submitted_by)
-       OUTPUT inserted.handover_id
-       VALUES (@p, @d, @r, @np, @c, @n, @u)`,
+  // OUTPUT tanpa INTO tidak boleh pada tabel bertrigger audit → id dibuat di sini
+  const id = randomUUID();
+  await withTransaction(user, ip, (tx) =>
+    query(
+      `INSERT INTO handovers (handover_id, period_id, division_id, receiver_name, next_period_name, checklist, notes, submitted_by)
+       VALUES (@id, @p, @d, @r, @np, @c, @n, @u)`,
       {
+        id,
         p: div.period_id,
         d: input.division_id,
         r: input.receiver_name,
@@ -101,7 +104,7 @@ export async function create(input: CreateHandoverInput, user: AuthUser, ip?: st
       tx,
     ),
   );
-  return shape(await getRow(rows[0].handover_id));
+  return shape(await getRow(id));
 }
 
 export async function decide(id: string, approve: boolean, reason: string | null, user: AuthUser, ip?: string) {

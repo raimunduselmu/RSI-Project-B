@@ -29,8 +29,29 @@ export async function checkStatus(
     return careStatus(code, phone);
   }
 
-  // REG menyusul bersama modul Kegiatan.
+  if (code.startsWith('REG-')) {
+    return registrationStatus(code, phone);
+  }
   throw new AppError('ERR-STS-01');
+}
+
+/** FSD-2.30: status pendaftaran kegiatan */
+async function registrationStatus(code: string, phone: string) {
+  const [r] = await query<{ participant_phone: string; status: string; attended: boolean; event_name: string; start_at: Date; end_at: Date }>(
+    `SELECT r.participant_phone, r.status, r.attended, e.event_name, e.start_at, e.end_at
+     FROM event_registrations r JOIN events e ON e.event_id = r.event_id WHERE r.reg_code = @code`,
+    { code },
+  );
+  if (!r || !samePhone(r.participant_phone, phone)) throw new AppError('ERR-STS-01');
+  return {
+    type: 'PENDAFTARAN',
+    code,
+    status: r.status === 'TERDAFTAR' && r.attended ? 'HADIR' : r.status,
+    item: r.event_name,
+    schedule: { start_at: r.start_at, end_at: r.end_at },
+    decided_at: null,
+    reject_reason: null,
+  };
 }
 
 /** FSD-2.36: status intensi misa */
@@ -155,8 +176,11 @@ async function loanStatus(
  * Persetujuan tidak mengubah status aset, jadi cukup mengubah status pengajuan.
  */
 export async function cancelRequest(code: string, phone: string, ip?: string) {
+  if (code.startsWith('REG-')) {
+    return cancelRegistration(code, phone, ip);
+  }
   if (!code.startsWith('PJM-')) {
-    // INT, PST, REG menyusul bersama modulnya.
+    // Intensi & pendampingan dibatalkan dengan menghubungi Pastor.
     throw new AppError('ERR-STS-01');
   }
 
@@ -576,4 +600,18 @@ async function getPublicFinancialSummary(
       year: year ?? null,
     },
   );
+}
+/** FSD-2.30: peserta membatalkan pendaftaran sebelum kegiatan dimulai (kuota kembali tersedia) */
+async function cancelRegistration(code: string, phone: string, ip?: string) {
+  const [r] = await query<{ registration_id: string; participant_phone: string; status: string; start_at: Date }>(
+    `SELECT r.registration_id, r.participant_phone, r.status, e.start_at
+     FROM event_registrations r JOIN events e ON e.event_id = r.event_id WHERE r.reg_code = @code`,
+    { code },
+  );
+  if (!r || !samePhone(r.participant_phone, phone)) throw new AppError('ERR-STS-01');
+  if (r.status !== 'TERDAFTAR') throw new AppError('ERR-LOAN-03', 'Pendaftaran ini sudah dibatalkan.');
+  if (new Date(r.start_at).getTime() <= Date.now()) throw new AppError('ERR-LOAN-03', 'Kegiatan sudah dimulai, pendaftaran tidak dapat dibatalkan.');
+  await query(`UPDATE event_registrations SET status = N'DIBATALKAN' WHERE registration_id = @id AND status = N'TERDAFTAR'`, { id: r.registration_id });
+  await writeAudit({ action: 'UPDATE', resourceType: 'event_registrations', resourceId: r.registration_id, detail: { status: 'DIBATALKAN', oleh: 'peserta (cek status publik)' }, ip: ip ?? null });
+  return { code, status: 'DIBATALKAN' };
 }
