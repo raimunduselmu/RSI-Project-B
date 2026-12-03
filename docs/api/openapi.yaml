@@ -29,7 +29,18 @@ components:
         error_code: { type: string, example: ERR-LOAN-01 }
         message: { type: string }
         details: { type: object, additionalProperties: { type: array, items: { type: string } } }
-        DonorInput:
+    LiturgyError:
+      type: object
+      properties:
+        status:
+          type: string
+          example: error
+        error_code:
+          type: string
+          example: ERR-LIT-01
+        message:
+          type: string
+    DonorInput:
       type: object
       required: [donor_name]
       properties:
@@ -136,6 +147,59 @@ components:
         borrower_email: { type: string, format: email, example: budi.santoso@gmail.com }
         borrower_org: { type: string, example: UKM Paduan Suara Mahasiswa }
         purpose: { type: string, example: Latihan gabungan persiapan konser Natal. }
+    AuditLog:
+      type: object
+      properties:
+        log_id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        user_email:
+          type: string
+          nullable: true
+        username:
+          type: string
+          nullable: true
+        full_name:
+          type: string
+          nullable: true
+        role_names:
+          type: string
+          nullable: true
+        action_type:
+          type: string
+        resource_type:
+          type: string
+          nullable: true
+        resource_id:
+          type: string
+          nullable: true
+        old_values:
+          type: string
+          nullable: true
+          description: JSON state sebelum perubahan
+        new_values:
+          type: string
+          nullable: true
+          description: JSON state sesudah perubahan
+        ip_address:
+          type: string
+          nullable: true
+
+    AuditLogPagination:
+      type: object
+      properties:
+        current_page:
+          type: integer
+        per_page:
+          type: integer
+        total:
+          type: integer
+        last_page:
+          type: integer
+
 security: []
 paths:
   /health:
@@ -1386,7 +1450,7 @@ paths:
 
         '422':
           description: ERR-VAL-01 — Input tidak valid; ERR-VAL-04 — Tanggal riwayat di masa depan.
-    /donors:
+  /donors:
     get:
       tags: [Keuangan]
       summary: Daftar donatur (FSD-2.32)
@@ -1874,28 +1938,6 @@ paths:
         '409':
           description: Konfirmasi sudah diproses
 
-components:
-  schemas:
-    LiturgyError:
-      type: object
-      properties:
-        status:
-          type: string
-          example: error
-        error_code:
-          type: string
-          example: ERR-LIT-01
-        message:
-          type: string
-
-  parameters:
-    UuidId:
-      name: id
-      in: path
-      required: true
-      schema:
-        type: string
-        format: uuid
   /announcements:
     get:
       tags: [Komunikasi]
@@ -2481,59 +2523,3 @@ components:
 
         "404":
           description: Audit log tidak ditemukan
-
-components:
-  schemas:
-    AuditLog:
-      type: object
-      properties:
-        log_id:
-          type: string
-          format: uuid
-        created_at:
-          type: string
-          format: date-time
-        user_email:
-          type: string
-          nullable: true
-        username:
-          type: string
-          nullable: true
-        full_name:
-          type: string
-          nullable: true
-        role_names:
-          type: string
-          nullable: true
-        action_type:
-          type: string
-        resource_type:
-          type: string
-          nullable: true
-        resource_id:
-          type: string
-          nullable: true
-        old_values:
-          type: string
-          nullable: true
-          description: JSON state sebelum perubahan
-        new_values:
-          type: string
-          nullable: true
-          description: JSON state sesudah perubahan
-        ip_address:
-          type: string
-          nullable: true
-
-    AuditLogPagination:
-      type: object
-      properties:
-        current_page:
-          type: integer
-        per_page:
-          type: integer
-        total:
-          type: integer
-        last_page:
-          type: integer
-
