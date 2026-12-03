@@ -1,7 +1,7 @@
 // SCR-35 Pendampingan, Konseling & Kunjungan (FSD-2.37) — Template C (versi Pastor)
 // Data: GET /pastoral-cares?status · PATCH /pastoral-cares/:id · POST /pastoral-cares (catat langsung)
 // Data rahasia: hanya Pastor; ringkasan tidak masuk audit log.
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { PanelSection, ProcessPage } from '@/components/templates';
 import { Alert, Badge, Button, InfoGrid, Input, Select, Textarea } from '@/components/ui';
 import { useFetch } from '@/hooks/useFetch';
@@ -39,7 +39,7 @@ export default function PastoralCares() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
 
-  const rows = data ?? [];
+  const rows = useMemo(() => data ?? [], [data]);
   useEffect(() => {
     if (!sel && rows.length) setSel(rows[0]);
   }, [rows, sel]);

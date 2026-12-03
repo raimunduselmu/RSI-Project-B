@@ -1,7 +1,7 @@
 // SCR-34 Permohonan Misa/Intensi (FSD-2.36) — Template C (versi Pastor/Liturgi)
 // Data: GET /mass-intentions?status · PATCH /mass-intentions/:id (hanya Pastor) · GET /mass-intentions/schedules · GET /members
 // Liturgi hanya melihat (untuk dibacakan saat misa); keputusan oleh Pastor.
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { PanelSection, ProcessPage } from '@/components/templates';
 import { Alert, Badge, Button, InfoGrid, Select, Textarea } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
@@ -51,7 +51,7 @@ export default function MassIntentions() {
   const [busy, setBusy] = useState(false);
   const [actError, setActError] = useState<string | null>(null);
 
-  const rows = data ?? [];
+  const rows = useMemo(() => data ?? [], [data]);
   useEffect(() => {
     if (!sel && rows.length) setSel(rows[0]);
   }, [rows, sel]);
