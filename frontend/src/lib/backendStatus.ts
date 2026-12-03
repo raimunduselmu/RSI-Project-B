@@ -11,8 +11,6 @@ export const PENDING_BACKEND: { path: string; endpoint: string; publicOnly?: boo
   { path: '/reports', endpoint: 'GET /dashboard/export' },
   { path: '/committees', endpoint: 'GET/POST /events' },
   { path: '/stocktake', endpoint: 'GET/POST /stocktakes' },
-  { path: '/members', endpoint: 'GET/POST /members' },
-  { path: '/members/:id/records', endpoint: 'GET/POST /members/:id/records' },
   { path: '/admin/periods', endpoint: 'GET/POST /periods, /officers' },
   { path: '/handover', endpoint: 'GET/POST /handovers' },
   { path: '/liturgy/schedule', endpoint: 'GET/POST /liturgy-schedules' },
