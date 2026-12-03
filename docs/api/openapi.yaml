@@ -1450,7 +1450,7 @@ paths:
 
         '422':
           description: ERR-VAL-01 — Input tidak valid; ERR-VAL-04 — Tanggal riwayat di masa depan.
-  /donors:
+  /donations/donors:
     get:
       tags: [Keuangan]
       summary: Daftar donatur (FSD-2.32)
@@ -1938,7 +1938,7 @@ paths:
         '409':
           description: Konfirmasi sudah diproses
 
-  /announcements:
+  /communications/announcements:
     get:
       tags: [Komunikasi]
       summary: Daftar pengumuman terbit
@@ -2012,7 +2012,7 @@ paths:
         '422':
           description: Data pengumuman tidak valid.
 
-  /notification-templates:
+  /communications/notification-templates:
     get:
       tags: [Komunikasi]
       summary: Daftar templat notifikasi
@@ -2053,7 +2053,7 @@ paths:
         '201':
           description: Templat berhasil dibuat.
 
-  /notification-templates/{id}:
+  /communications/notification-templates/{id}:
     patch:
       tags: [Komunikasi]
       summary: Ubah templat notifikasi
@@ -2087,7 +2087,7 @@ paths:
         '404':
           description: Templat tidak ditemukan.
 
-  /notification-logs:
+  /communications/notification-logs:
     get:
       tags: [Komunikasi]
       summary: Daftar log pengiriman notifikasi
@@ -2136,7 +2136,7 @@ paths:
         '200':
           description: Log pengiriman berhasil diperoleh.
 
-  /members/{id}/notification-consent:
+  /communications/members/{id}/notification-consent:
     patch:
       tags: [Komunikasi]
       summary: Ubah persetujuan menerima notifikasi

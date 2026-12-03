@@ -16,6 +16,7 @@ Thumbs.db
 .idea/
 .vercel/
 *.bak
+*.tsbuildinfo
 
 
 docs/manual/

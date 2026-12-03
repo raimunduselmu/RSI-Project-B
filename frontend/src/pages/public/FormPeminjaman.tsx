@@ -40,7 +40,7 @@ export default function FormPeminjaman() {
   const [result, setResult] = useState<{ loan_code: string; pic_wa_link?: string } | null>(null);
 
   const { data: rooms } = useFetch<Room[]>('/rooms');
-  const { rows: assets } = usePaged<AssetRow>(type === 'ASET' ? `/assets${qs({ per_page: 100 })}` : null);
+  const { rows: assets } = usePaged<AssetRow>(type === 'ASET' ? `/assets${qs({ lendable: 'true', per_page: 100 })}` : null);
 
   useEffect(() => {
     if (!roomId && rooms?.length) setRoomId(String(rooms[0].room_id));
