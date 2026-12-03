@@ -6,12 +6,14 @@ import { seedWorkflows } from './workflows.js';
 import { seedDemo } from './demo.js';
 import { seedDemoOrganization } from './demoOrganization.js';
 import { seedDemoInventory } from './demoInventory.js';
+import { seedDocumentCategories } from './seedDocuments.js';
 
 await poolReady;
 await seedRoles();
 await seedAdmin();
 await seedSettings();
 await seedWorkflows();
+await seedDocumentCategories();
 await seedDemo();
 await seedDemoOrganization();
 await seedDemoInventory();
