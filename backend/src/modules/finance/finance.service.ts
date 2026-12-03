@@ -165,14 +165,24 @@ export async function decideCash(id: string, approve: boolean, reason: string | 
   if (r.created_by && r.created_by.toLowerCase() === user.id.toLowerCase() && !user.roles.includes('Admin')) {
     throw new AppError('ERR-AUTH-03', 'Anda tidak dapat menyetujui pengajuan Anda sendiri');
   }
-  await withTransaction(user, ip, (tx) =>
-    query(
+  await withTransaction(user, ip, async (tx) => {
+    await query(
       `UPDATE cash_transactions SET status = @s, description = CASE WHEN @note IS NULL THEN description ELSE CONCAT(ISNULL(description, N''), N' [Ditolak PHT: ', @note, N']') END
        WHERE transaction_id = @id AND status = N'MENUNGGU_PERSETUJUAN'`,
       { s: approve ? 'DISETUJUI' : 'DITOLAK', note: approve ? null : reason, id },
       tx,
-    ),
-  );
+    );
+    // FSD-2.39: catat keputusan ke jejak persetujuan (workflow OVER_BUDGET), sama seperti peminjaman & iuran kas
+    await query(
+      `DECLARE @step INT = (SELECT TOP 1 ws.step_id FROM workflow_steps ws JOIN workflows w ON w.workflow_id = ws.workflow_id
+                            WHERE w.module = N'OVER_BUDGET' AND w.is_active = 1 ORDER BY w.version DESC, ws.step_order);
+       IF @step IS NOT NULL
+         INSERT INTO approval_logs (step_id, ref_module, ref_id, approver_id, decision, note)
+         VALUES (@step, N'OVER_BUDGET', @ref, @u, @d, @note)`,
+      { ref: id, u: user.id, d: approve ? 'SETUJU' : 'TOLAK', note: approve ? null : reason },
+      tx,
+    );
+  });
   if (r.created_by) {
     await notifyUsers([r.created_by], {
       type: approve ? 'CASH_APPROVED' : 'CASH_REJECTED',
