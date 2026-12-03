@@ -2,7 +2,7 @@
 // Selama terdaftar di sini, halaman menampilkan DATA CONTOH dan layout memberi spanduk peringatan.
 // Setelah endpoint selesai di backend: sambungkan halamannya (useFetch/usePaged) lalu HAPUS barisnya dari daftar ini.
 //
-// Yang MASIH 501 di backend (per 3 Des 2026): Events (FSD-2.29–2.31), Pastoral (FSD-2.36–2.37).
+// Yang MASIH 501 di backend (per 3 Des 2026): Events (FSD-2.29–2.31).
 // Modul lain sudah memakai data asli.
 
 export const PENDING_BACKEND: { path: string; endpoint: string; publicOnly?: boolean }[] = [
@@ -10,8 +10,6 @@ export const PENDING_BACKEND: { path: string; endpoint: string; publicOnly?: boo
   { path: '/events', endpoint: 'GET/POST /events (publik: GET /public/events)' },
   { path: '/events/:id/participants', endpoint: 'GET/POST /events/:id/registrations' },
   { path: '/events/:id/lpj', endpoint: 'GET /events/:id/report' },
-  { path: '/pastoral/intentions', endpoint: 'GET/POST /mass-intentions' },
-  { path: '/pastoral/care', endpoint: 'GET/POST /pastoral-cares' },
 ];
 
 const match = (pattern: string, path: string) => {

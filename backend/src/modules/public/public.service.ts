@@ -22,9 +22,53 @@ export async function checkStatus(
   if (code.startsWith('PJM-')) {
     return loanStatus(code, phone);
   }
+  if (code.startsWith('INT-')) {
+    return intentionStatus(code, phone);
+  }
+  if (code.startsWith('PST-')) {
+    return careStatus(code, phone);
+  }
 
-  // INT, PST, REG menyusul setelah modul terkait tersedia.
+  // REG menyusul bersama modul Kegiatan.
   throw new AppError('ERR-STS-01');
+}
+
+/** FSD-2.36: status intensi misa */
+async function intentionStatus(code: string, phone: string) {
+  const [r] = await query<{ requester_phone: string; status: string; title: string | null; start_at: Date | null; end_at: Date | null; decision_note: string | null; decided_at: Date | null }>(
+    `SELECT mi.requester_phone, mi.status, ls.title, ls.start_at, ls.end_at, mi.decision_note, mi.decided_at
+     FROM mass_intentions mi LEFT JOIN liturgy_schedules ls ON ls.schedule_id = mi.schedule_id
+     WHERE mi.intention_code = @code`,
+    { code },
+  );
+  if (!r || !samePhone(r.requester_phone, phone)) throw new AppError('ERR-STS-01');
+  return {
+    type: 'INTENSI',
+    code,
+    status: r.status,
+    item: r.title,
+    schedule: r.start_at ? { start_at: r.start_at, end_at: r.end_at } : null,
+    decided_at: r.decided_at,
+    reject_reason: r.status === 'DITOLAK' ? r.decision_note : null,
+  };
+}
+
+/** FSD-2.37: status pendampingan — hanya status & jadwal, TANPA isi keperluan/ringkasan (rahasia) */
+async function careStatus(code: string, phone: string) {
+  const [r] = await query<{ requester_phone: string; status: string; care_type: string; scheduled_at: Date | null }>(
+    `SELECT requester_phone, status, care_type, scheduled_at FROM pastoral_cares WHERE care_code = @code`,
+    { code },
+  );
+  if (!r || !samePhone(r.requester_phone, phone)) throw new AppError('ERR-STS-01');
+  return {
+    type: 'PASTORAL',
+    code,
+    status: r.status,
+    item: r.care_type,
+    schedule: r.scheduled_at ? { start_at: r.scheduled_at, end_at: null } : null,
+    decided_at: null,
+    reject_reason: null,
+  };
 }
 
 async function loanStatus(
