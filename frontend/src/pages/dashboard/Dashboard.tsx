@@ -96,7 +96,7 @@ export default function Dashboard() {
       )}
       <ListPanel
         no={3}
-        title={`Pemeliharaan Jatuh Tempo${maint.meta ? ` (${maint.meta.total})` : ''}`}
+        title={`Pemeliharaan Terdekat${maint.meta ? ` (${maint.meta.total})` : ''}`}
         to="/maintenance"
         items={
           maint.loading

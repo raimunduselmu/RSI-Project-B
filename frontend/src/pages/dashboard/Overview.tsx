@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { Button, Card, StatCard } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
-import { api } from '@/lib/api';
+import { api, BASE } from '@/lib/api';
 
 interface DashboardSummary {
   notifications?: {
@@ -57,6 +57,15 @@ const formatRupiah = (value: number) =>
     maximumFractionDigits: 0,
   }).format(Number(value) || 0);
 
+/** Versi ringkas untuk kartu sempit: Rp 474,3 jt */
+const rupiahRingkas = (value: number) =>
+  new Intl.NumberFormat('id-ID', {
+    style: 'currency',
+    currency: 'IDR',
+    notation: 'compact',
+    maximumFractionDigits: 1,
+  }).format(Number(value) || 0);
+
 export default function Overview() {
   const { hasRole } = useAuth();
   const [data, setData] = useState<DashboardSummary | null>(null);
@@ -93,13 +102,26 @@ export default function Overview() {
         title="Dashboard Lintas Modul"
         subtitle="Ringkasan informasi sesuai hak akses pengguna."
         actions={
-          <Button
-            variant="secondary"
-            onClick={() => void loadDashboard()}
-            disabled={loading}
-          >
-            {loading ? 'Memuat...' : 'Muat Ulang'}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {/* FSD-2.41: ekspor ringkasan, khusus PHT (Admin ikut lolos) */}
+            {hasRole('PHT') && (
+              <>
+                <Button variant="secondary" icon="download" onClick={() => window.open(`${BASE}/dashboard/export?format=PDF`, '_blank')}>
+                  Ekspor PDF
+                </Button>
+                <Button variant="secondary" icon="download" onClick={() => window.location.assign(`${BASE}/dashboard/export?format=XLSX`)}>
+                  Ekspor Excel
+                </Button>
+              </>
+            )}
+            <Button
+              variant="secondary"
+              onClick={() => void loadDashboard()}
+              disabled={loading}
+            >
+              {loading ? 'Memuat...' : 'Muat Ulang'}
+            </Button>
+          </div>
         }
       />
 
@@ -127,7 +149,7 @@ export default function Overview() {
         <>
           <div className="grid gap-6 xl:grid-cols-3">
             {showSarpras && data.sarpras && (
-              <Group title="Aset" no={2}>
+              <Group title="Aset">
                 <StatCard label="Total Aset" value={data.sarpras.aset.total} />
                 <StatCard label="Tersedia" value={data.sarpras.aset.tersedia} tone="green" />
                 <StatCard label="Dipinjam" value={data.sarpras.aset.dipinjam} tone="brand" />
@@ -136,7 +158,7 @@ export default function Overview() {
             )}
 
             {showSarpras && data.sarpras && (
-              <Group title="Peminjaman & Operasional" no={3}>
+              <Group title="Peminjaman & Operasional">
                 <StatCard
                   label="Menunggu Persetujuan"
                   value={data.sarpras.peminjaman.menunggu_persetujuan}
@@ -162,22 +184,25 @@ export default function Overview() {
             {showFinance && data.keuangan && (
               <Group
                 title="Keuangan"
-                no={4}
+               
                 note={`Periode aktif: ${data.keuangan.period}`}
               >
                 <StatCard
                   label="Saldo Kas"
-                  value={formatRupiah(data.keuangan.saldo)}
-                  tone="green"
+                  value={rupiahRingkas(data.keuangan.saldo)}
+                  sub={formatRupiah(data.keuangan.saldo)}
+                  tone={data.keuangan.saldo < 0 ? 'ember' : 'green'}
                 />
                 <StatCard
                   label="Total Pemasukan"
-                  value={formatRupiah(data.keuangan.total_masuk)}
+                  value={rupiahRingkas(data.keuangan.total_masuk)}
+                  sub={formatRupiah(data.keuangan.total_masuk)}
                   tone="brand"
                 />
                 <StatCard
                   label="Total Pengeluaran"
-                  value={formatRupiah(data.keuangan.total_keluar)}
+                  value={rupiahRingkas(data.keuangan.total_keluar)}
+                  sub={formatRupiah(data.keuangan.total_keluar)}
                   tone="ember"
                 />
                 <StatCard
@@ -189,7 +214,7 @@ export default function Overview() {
             )}
 
             {showAdmin && data.admin && (
-              <Group title="Administrasi Pengguna" no={5}>
+              <Group title="Administrasi Pengguna">
                 <StatCard label="Pengguna Aktif" value={data.admin.pengguna_aktif} tone="green" />
                 <StatCard label="Pengguna Nonaktif" value={data.admin.pengguna_nonaktif} />
                 <StatCard label="Akun Terkunci" value={data.admin.akun_terkunci} tone="ember" />
@@ -266,21 +291,16 @@ export default function Overview() {
 
 function Group({
   title,
-  no,
   note,
   children,
 }: {
   title: string;
-  no: number;
   note?: string;
   children: ReactNode;
 }) {
   return (
     <section className="glass p-5">
       <h2 className="flex items-center gap-2">
-        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white font-mono text-[10px] text-ink/80">
-          {no}
-        </span>
         {title}
       </h2>
       {note && <p className="mt-1 text-xs text-ink/55">{note}</p>}
