@@ -18,7 +18,7 @@ export function PublicLayout({ children }: { children?: ReactNode }) {
             <LogoMark size={34} />
             <span className="leading-tight">
               <span className="block text-sm font-semibold tracking-wide text-ink">KMK UNS</span>
-              <span className="block font-mono text-[10px] uppercase tracking-[0.14em] text-ink/45">Sistem Terpadu Gereja Kampus</span>
+              <span className="block text-[11px] text-ink/55">Sistem Terpadu Gereja Kampus</span>
             </span>
           </Link>
 
@@ -28,7 +28,7 @@ export function PublicLayout({ children }: { children?: ReactNode }) {
                 key={n.to}
                 to={n.to}
                 className={({ isActive }) =>
-                  cn('nav-link flex items-center gap-2 rounded-full px-3.5 py-1.5 font-mono text-[12px] transition', isActive ? 'is-active text-ink' : 'text-ink/75 hover:text-ink')
+                  cn('nav-link flex items-center gap-2 rounded-full px-3.5 py-1.5 text-sm font-medium transition', isActive ? 'is-active text-ember-700' : 'text-ink/70 hover:text-ember-700')
                 }
               >
                 {({ isActive }) => (
@@ -44,10 +44,10 @@ export function PublicLayout({ children }: { children?: ReactNode }) {
           <div className="flex items-center gap-2">
             <Link
               to="/login"
-              className="hidden items-center gap-2 rounded-full border border-slate-900/[0.08] bg-white/80 p-1 pl-4 font-mono text-[12px] text-ink/80 backdrop-blur transition hover:border-ember-300/50 hover:shadow-soft sm:inline-flex"
+              className="hidden items-center gap-2 rounded-full border border-slate-900/[0.08] bg-white/80 p-1 pl-4 text-sm font-medium text-ink/75 backdrop-blur transition hover:border-ember-300/50 hover:shadow-soft sm:inline-flex"
             >
               Pengurus
-              <span className="rounded-full bg-white px-3.5 py-1.5 text-night-900">Masuk</span>
+              <span className="rounded-full bg-ember-500 px-3.5 py-1.5 font-semibold text-white">Masuk</span>
             </Link>
             <button type="button" className="rounded-lg p-2 text-ink hover:bg-ember-50 lg:hidden" onClick={() => setOpen(!open)} aria-label="Menu">
               <Icon name={open ? 'x' : 'menu'} size={20} />
@@ -71,7 +71,7 @@ export function PublicLayout({ children }: { children?: ReactNode }) {
       </main>
 
       <footer className="border-t border-slate-900/[0.08]">
-        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-6 font-mono text-[11px] text-ink/60 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-6 text-xs text-ink/55 sm:flex-row sm:items-center sm:justify-between">
           <span>© {new Date().getFullYear()} Keluarga Mahasiswa Katolik — Gereja Kampus Universitas Sebelas Maret</span>
           <span>Layanan publik dapat digunakan tanpa login</span>
         </div>

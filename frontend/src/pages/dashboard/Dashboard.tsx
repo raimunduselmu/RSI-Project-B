@@ -1,19 +1,29 @@
 // SCR-03 Dashboard Internal (FSD-2.2, 2.21, 2.40) — Template F
 // Data (backend sudah jadi): GET /assets?status=…&per_page=1 (pakai meta.total) · GET /loans?status=MENUNGGU
-// GET /dashboard dan /maintenance-schedules masih 501 di backend → panel pemeliharaan menunggu modulnya.
+// Panel pemeliharaan: GET /maintenance-schedules?is_active=true&due_within_days=14 (termasuk yang terlambat).
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { DashboardPage, ListPanel } from '@/components/templates';
 import { Alert, Badge } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { qs, usePaged } from '@/hooks/usePaged';
-import { tanggalJam } from '@/lib/format';
+import { tanggal, tanggalJam } from '@/lib/format';
 import type { LoanRow } from '@/lib/types';
 
 const greeting = () => {
   const h = new Date().getHours();
   return h < 11 ? 'Selamat pagi' : h < 15 ? 'Selamat siang' : h < 18 ? 'Selamat sore' : 'Selamat malam';
 };
+
+interface MaintRow {
+  schedule_id: string;
+  asset_code: string;
+  asset_name: string;
+  task_name: string;
+  next_due_date: string;
+  due_state: 'TERLAMBAT' | 'SEGERA' | 'TERJADWAL' | 'NONAKTIF';
+}
+const DUE_TONE = { TERLAMBAT: 'red', SEGERA: 'amber', TERJADWAL: 'slate', NONAKTIF: 'slate' } as const;
 
 type Counts = { total: number; TERSEDIA: number; DIPINJAM: number; PEMELIHARAAN: number; HILANG: number };
 const STATUS_KEYS = ['TERSEDIA', 'DIPINJAM', 'PEMELIHARAAN', 'HILANG'] as const;
@@ -39,6 +49,7 @@ export default function Dashboard() {
 
   const { counts, error } = useAssetCounts();
   const loans = usePaged<LoanRow>(canSeeLoans ? `/loans${qs({ status: 'MENUNGGU', per_page: 5 })}` : null);
+  const maint = usePaged<MaintRow>(`/maintenance-schedules${qs({ is_active: 'true', due_within_days: 14, per_page: 5 })}`);
   const n = (v?: number) => (counts ? v ?? 0 : error ? '—' : '…');
 
   return (
@@ -85,15 +96,23 @@ export default function Dashboard() {
       )}
       <ListPanel
         no={3}
-        title="Pemeliharaan Jatuh Tempo"
+        title={`Pemeliharaan Jatuh Tempo${maint.meta ? ` (${maint.meta.total})` : ''}`}
         to="/maintenance"
-        items={[
-          {
-            key: 'na',
-            title: <span className="text-ink/60">Belum tersedia</span>,
-            subtitle: 'Modul pemeliharaan di backend (GET /maintenance-schedules) belum diimplementasikan.',
-          },
-        ]}
+        items={
+          maint.loading
+            ? [{ key: 'l', title: <span className="text-ink/50">Memuat…</span> }]
+            : maint.error
+              ? [{ key: 'e', title: <span className="text-rose-600">{maint.error.message}</span> }]
+              : maint.rows.length === 0
+                ? [{ key: '0', title: <span className="text-ink/50">Tidak ada pemeliharaan yang jatuh tempo dalam 14 hari.</span> }]
+                : maint.rows.map((m) => ({
+                    key: m.schedule_id,
+                    title: m.asset_name,
+                    subtitle: `${m.task_name} · ${m.asset_code}`,
+                    right: <Badge status={m.due_state} tone={DUE_TONE[m.due_state]} />,
+                    meta: tanggal(m.next_due_date),
+                  }))
+        }
       />
     </DashboardPage>
   );

@@ -13,7 +13,14 @@ const DAYS = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
 const monthKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 const monthLabel = (d: Date) => new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric' }).format(d);
 const jam = (d: string) => new Intl.DateTimeFormat('id-ID', { timeStyle: 'short' }).format(new Date(d));
+const hariPanjang = (d: Date) => new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(d);
 const isIbadah = (e: CalendarEvent) => /LITURG|IBADAH|MISA|SCHEDULE/i.test(e.source_type);
+const ringkas = (evs: CalendarEvent[]) => {
+  if (!evs.length) return 'Belum ada jadwal';
+  const ib = evs.filter(isIbadah).length;
+  const lain = evs.length - ib;
+  return [ib && `${ib} ibadah`, lain && `${lain} peminjaman/kegiatan`].filter(Boolean).join(' · ');
+};
 const localInput = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 
 type Check = { ok: boolean; text: string } | null;
@@ -121,8 +128,8 @@ export default function Kalender() {
               <Alert tone="error">{error.message}</Alert>
             </div>
           )}
-          <div className={cn('overflow-hidden rounded-xl border border-slate-900/[0.08] transition-opacity', loading && 'opacity-50')}>
-            <div className="grid grid-cols-7 bg-white">
+          <div className={cn('rounded-xl border border-slate-900/[0.08] transition-opacity', loading && 'opacity-50')}>
+            <div className="grid grid-cols-7 rounded-t-xl bg-white">
               {DAYS.map((d) => (
                 <div key={d} className="px-3 py-2.5 font-mono text-[10.5px] uppercase tracking-[0.12em] text-ink/55">
                   {d}
@@ -134,26 +141,71 @@ export default function Kalender() {
                 const inMonth = d.getMonth() === month.getMonth();
                 const evs = inMonth ? eventsOn(d) : [];
                 const today = sameDay(d, now);
+                const col = i % 7;
+                const lastRows = i >= cells.length - 14;
                 return (
-                  <div key={i} className={cn('min-h-[92px] border-t border-slate-900/[0.08] p-2', i % 7 !== 0 && 'border-l', !inMonth && 'bg-white')}>
-                    <span className={cn('inline-flex h-6 w-6 items-center justify-center rounded-full font-mono text-[11px]', !inMonth ? 'text-ink/25' : today ? 'bg-ember-500 text-white shadow-soft' : 'text-ink/80')}>
+                  <div
+                    key={i}
+                    tabIndex={inMonth ? 0 : -1}
+                    className={cn(
+                      'min-h-[92px] border-t border-slate-900/[0.08] p-2 outline-none',
+                      col !== 0 && 'border-l',
+                      inMonth ? 'cal-day cursor-default' : 'bg-white/60',
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        'cal-num inline-flex h-6 w-6 items-center justify-center rounded-full font-mono text-[11px]',
+                        !inMonth ? 'text-ink/25' : today ? 'bg-ember-500 text-white shadow-soft' : evs.length ? 'bg-ember-500/10 text-ember-700' : 'text-ink/80',
+                      )}
+                    >
                       {d.getDate()}
                     </span>
                     <div className="mt-1 space-y-1">
-                      {evs.slice(0, 3).map((e, j) => {
-                        const label = `${jam(e.start_at)} ${e.room_name ? `${e.room_name} · ` : ''}${e.title}`;
-                        return (
-                          <p
-                            key={j}
-                            title={`${label}${e.ref_code ? ` (${e.ref_code})` : ''}`}
-                            className={cn('truncate rounded-md px-1.5 py-0.5 text-[11px]', isIbadah(e) ? 'bg-brand-400/15 text-brand-700' : 'bg-ember-500/20 text-ember-700')}
-                          >
-                            {label}
-                          </p>
-                        );
-                      })}
+                      {evs.slice(0, 3).map((e, j) => (
+                        <p key={j} className={cn('truncate rounded-md px-1.5 py-0.5 text-[11px]', isIbadah(e) ? 'bg-amber-400/20 text-amber-800' : 'bg-ember-500/15 text-ember-700')}>
+                          {jam(e.start_at)} {e.room_name ? `${e.room_name} · ` : ''}
+                          {e.title}
+                        </p>
+                      ))}
                       {evs.length > 3 && <p className="px-1.5 font-mono text-[10px] text-ink/50">+{evs.length - 3} lagi</p>}
                     </div>
+
+                    {/* ringkasan hari — muncul saat tanggal di-hover / difokus */}
+                    {inMonth && (
+                      <div
+                        role="tooltip"
+                        className={cn(
+                          'cal-pop absolute z-30 w-64 rounded-xl border border-ember-200 bg-white p-3.5 text-left shadow-glass',
+                          lastRows ? 'bottom-[calc(100%+6px)]' : 'top-[calc(100%+6px)]',
+                          col >= 5 ? 'right-0' : 'left-0',
+                        )}
+                      >
+                        <p className="text-[13px] font-semibold capitalize text-ink">{hariPanjang(d)}</p>
+                        <p className="mt-0.5 text-xs text-ember-700">
+                          {ringkas(evs)}
+                        </p>
+                        {evs.length > 0 ? (
+                          <ul className="mt-2.5 max-h-48 space-y-2 overflow-y-auto border-t border-slate-900/[0.07] pt-2.5">
+                            {evs.map((e, j) => (
+                              <li key={j} className="flex gap-2">
+                                <span className={cn('mt-1.5 h-2 w-2 shrink-0 rounded-full', isIbadah(e) ? 'bg-amber-400' : 'bg-ember-500')} />
+                                <div className="min-w-0">
+                                  <p className="truncate text-[12.5px] font-medium text-ink">{e.title}</p>
+                                  <p className="text-[11px] text-ink/60">
+                                    {jam(e.start_at)}–{jam(e.end_at)}
+                                    {e.room_name ? ` · ${e.room_name}` : ''}
+                                    {e.ref_code ? ` · ${e.ref_code}` : ''}
+                                  </p>
+                                </div>
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <p className="mt-2 border-t border-slate-900/[0.07] pt-2 text-[11.5px] text-ink/60">Semua ruangan masih kosong pada hari ini.</p>
+                        )}
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -161,12 +213,12 @@ export default function Kalender() {
           </div>
           <div className="mt-4 flex flex-wrap gap-5 font-mono text-[11px] text-ink/60">
             <span className="flex items-center gap-2">
-              <span className="h-2 w-2 rounded-full bg-brand-300" /> Ibadah terbit
+              <span className="h-2 w-2 rounded-full bg-amber-400" /> Ibadah terbit
             </span>
             <span className="flex items-center gap-2">
               <span className="h-2 w-2 rounded-full bg-ember-400" /> Peminjaman/kegiatan disetujui
             </span>
-            {!loading && cal && <span>{cal.events.length} jadwal bulan ini</span>}
+            {!loading && cal && <span>{cal.events.length} jadwal bulan ini · arahkan kursor ke tanggal untuk ringkasan</span>}
           </div>
         </Card>
 

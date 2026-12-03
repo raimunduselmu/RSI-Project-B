@@ -720,12 +720,41 @@ export async function createRollingAssignments(
 
       const createdAssignments = [];
 
+      // Jadwal yang dilewati tidak menggagalkan seluruh rolling; alasannya dikembalikan ke pengguna.
+      const skipped: { schedule_id: string; title: string; start_at: Date; reason: string }[] = [];
+
       // ------------------------------------------------------
       // Proses setiap jadwal secara berurutan.
       // Jumlah penugasan diperbarui setelah setiap INSERT.
       // ------------------------------------------------------
 
       for (const schedule of schedules) {
+        // Lewati jadwal yang sudah punya petugas aktif untuk jenis ini (cegah dobel Lektor, dsb.)
+        const filled = await query<{ assignment_id: string }>(
+          `
+            SELECT TOP (1) assignment_id
+            FROM dbo.liturgy_assignments
+            WHERE schedule_id = @schedule_id
+              AND role_type_id = @role_type_id
+              AND confirm_status IN (N'MENUNGGU', N'TERIMA')
+          `,
+          {
+            schedule_id: schedule.schedule_id,
+            role_type_id: input.role_type_id,
+          },
+          tx,
+        );
+
+        if (filled.length > 0) {
+          skipped.push({
+            schedule_id: schedule.schedule_id,
+            title: schedule.title,
+            start_at: schedule.start_at,
+            reason: `Sudah ada petugas ${roleName}`,
+          });
+          continue;
+        }
+
         const candidates = await query<MemberCandidate>(
           `
             SELECT
@@ -790,10 +819,13 @@ export async function createRollingAssignments(
         }
 
         if (!selected) {
-          throw new AppError(
-            'ERR-DATA-01',
-            `Tidak tersedia petugas untuk jadwal ${schedule.title}`,
-          );
+          skipped.push({
+            schedule_id: schedule.schedule_id,
+            title: schedule.title,
+            start_at: schedule.start_at,
+            reason: 'Tidak ada umat aktif yang bebas di jam itu',
+          });
+          continue;
         }
 
         const assignment = await insertAssignment(
@@ -807,12 +839,12 @@ export async function createRollingAssignments(
         createdAssignments.push(assignment);
       }
 
-      return createdAssignments;
+      return { createdAssignments, skipped };
     },
   );
 
   // Notifikasi hanya setelah transaksi rolling berhasil.
-  const userIds = result
+  const userIds = result.createdAssignments
     .map((item) => item.user_id)
     .filter((id): id is string => Boolean(id));
 
@@ -827,7 +859,10 @@ export async function createRollingAssignments(
     );
   }
 
-  return result.map(({ user_id: _userId, ...item }) => item);
+  return {
+    assignments: result.createdAssignments.map(({ user_id: _userId, ...item }) => item),
+    skipped: result.skipped,
+  };
 }
 
 // ============================================================

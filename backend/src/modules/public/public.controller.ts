@@ -21,7 +21,7 @@ export const getSettings = asyncHandler(
 export const getQrisImage = asyncHandler(
   async (_req, res) => {
     res.set('Cache-Control', 'no-cache');
-    res.sendFile(await settings.qrisImagePath());
+    await sendStoredFile(res, await settings.qrisImagePath());
   },
 );
 

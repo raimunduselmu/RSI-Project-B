@@ -1,6 +1,12 @@
-// Skema validasi Zod untuk modul workflows (body/query/params).
-// Contoh:
-//   export const createSchema = z.object({ name: z.string().min(1).max(150) });
+// FSD-2.39 Workflow Persetujuan (hanya baca)
 import { z } from 'zod';
 
-export const idParam = z.object({ id: z.string().uuid() });
+export const idParam = z.object({ id: z.coerce.number().int().positive('ID workflow tidak valid') });
+
+/** Jejak persetujuan: cari kode pengajuan, filter modul */
+export const listApprovalQuery = z.object({
+  q: z.string().trim().max(50).optional(),
+  module: z.enum(['PEMINJAMAN', 'OVER_BUDGET', 'IURAN_KAS', 'SERAH_TERIMA']).optional(),
+});
+
+export type ListApprovalQuery = z.infer<typeof listApprovalQuery>;

@@ -20,6 +20,7 @@ export async function list(q: ListAssetQuery, full: boolean, page: number, perPa
   const where = [`a.is_deleted = 0`];
   const params: Record<string, unknown> = { offset: (page - 1) * perPage, limit: perPage };
   if (!full) where.push(`a.is_lendable = 1 AND a.status NOT IN (N'HILANG', N'NONAKTIF')`); // publik: katalog yang bisa dipinjam
+  else if (q.lendable === 'true') where.push(`a.is_lendable = 1 AND a.status NOT IN (N'HILANG', N'NONAKTIF', N'PEMELIHARAAN')`); // pengurus yang membuka formulir peminjaman
   if (q.q) { where.push(`(a.asset_code LIKE @q OR a.asset_name LIKE @q)`); params.q = `%${q.q}%`; }
   if (q.category_id) { where.push(`a.category_id = @cat`); params.cat = q.category_id; }
   if (q.status) { where.push(`a.status = @status`); params.status = q.status; }

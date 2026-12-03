@@ -79,7 +79,7 @@ export default function FinanceReport() {
       setError('');
 
       try {
-        const result = await api.get<FinanceReportData>('/reports');
+        const result = await api.get<FinanceReportData>('/finance/reports');
 
         if (active) {
           setReport(result);
@@ -193,7 +193,7 @@ export default function FinanceReport() {
 
             <Card>
               <p className="text-sm text-stone-500">Saldo Akhir</p>
-              <p className="mt-2 text-xl font-bold text-brand-700">
+              <p className="mt-2 text-xl font-bold text-ember-700">
                 {compactRupiah(summary?.saldo ?? 0)}
               </p>
               <p className="mt-1 text-xs text-stone-400">
@@ -339,7 +339,7 @@ export default function FinanceReport() {
 
                         <div className="h-2 overflow-hidden rounded-full bg-stone-100">
                           <div
-                            className="h-full rounded-full bg-brand-600"
+                            className="h-full rounded-full bg-ember-500"
                             style={{ width: `${percent}%` }}
                           />
                         </div>

@@ -2,6 +2,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
+import { useFetch } from '@/hooks/useFetch';
 import { ApiError } from '@/lib/api';
 import { AuthLayout } from '@/components/templates';
 import { Alert, Button, Input } from '@/components/ui';
@@ -14,6 +15,9 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  // Nomor WhatsApp Admin diambil dari Pengaturan Sistem (SCR-42), bukan ditulis di kode.
+  const { data: pub } = useFetch<{ wa_links?: { admin?: string | null } }>('/public/settings');
+  const adminWa = pub?.wa_links?.admin;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -40,10 +44,13 @@ export default function Login() {
         </Button>
         <p className="text-center text-sm text-ink/65">
           Lupa password? Hubungi Admin{' '}
-          {/* TODO: ganti nomor dari pengaturan sistem (SCR-42) */}
-          <a href="https://wa.me/" target="_blank" rel="noreferrer" className="rounded-md bg-emerald-400/15 px-1.5 py-0.5 font-mono text-[11px] text-emerald-600">
-            wa.me
-          </a>
+          {adminWa ? (
+            <a href={adminWa} target="_blank" rel="noreferrer" className="rounded-md bg-emerald-400/15 px-1.5 py-0.5 font-mono text-[11px] text-emerald-600">
+              wa.me
+            </a>
+          ) : (
+            <span className="text-ink/50">(nomor belum diatur)</span>
+          )}
         </p>
         <div className="border-t border-slate-900/[0.08] pt-4 text-center">
           <Link to="/" className="font-mono text-xs text-ink/60 hover:text-ink">

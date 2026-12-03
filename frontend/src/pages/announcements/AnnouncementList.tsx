@@ -1,25 +1,72 @@
 // SCR-36 Pengumuman & Templat Notifikasi (FSD-2.38) — Template B (form di kiri)
+// Data: POST /communications/announcements · GET /communications/notification-logs
+import { useState, type FormEvent } from 'react';
 import { TableFormPage } from '@/components/templates';
-import { Badge, Input, Select, Textarea } from '@/components/ui';
+import { Alert, Badge, Input, Select, Textarea } from '@/components/ui';
+import { usePaged } from '@/hooks/usePaged';
+import { api, ApiError } from '@/lib/api';
+import { tanggalJam } from '@/lib/format';
 
+// Bentuk data MENGIKUTI respons backend (listNotificationLogs di communications.service.ts)
 interface Log {
-  id: string;
-  to: string;
+  log_id: string;
+  announcement_title: string | null;
+  recipient: string;
   channel: string;
-  time: string;
-  status: string;
-  tries: string;
+  status: string; // PENDING | SENT | FAILED
+  attempts: number;
+  last_error: string | null;
+  sent_at: string | null;
+  created_at: string;
 }
 
-// TODO: ganti dengan useFetch<Log[]>('/announcements/:id/logs') dan POST /announcements
-const DUMMY: Log[] = [
-  { id: '1', to: 'andi.pratama@student.uns.ac.id', channel: 'EMAIL', time: '18/11 09.00', status: 'SENT', tries: '1' },
-  { id: '2', to: 'clara.w@gmail.com', channel: 'EMAIL', time: '18/11 09.00', status: 'SENT', tries: '1' },
-  { id: '3', to: 'fransiskus.adi@gmail.com', channel: 'EMAIL', time: '18/11 09.00', status: 'FAILED', tries: '2/3' },
-  { id: '4', to: 'budi.santoso@gmail.com', channel: 'EMAIL', time: '18/11 08.41', status: 'PENDING', tries: '0' },
+const TARGETS = [
+  { value: 'PENGURUS', label: 'Semua pengurus' },
+  { value: 'SEMUA_UMAT', label: 'Semua umat' },
+  { value: 'MAHASISWA', label: 'Mahasiswa' },
 ];
 
 export default function AnnouncementList() {
+  const [title, setTitle] = useState('');
+  const [message, setMessage] = useState('');
+  const [app, setApp] = useState(true);
+  const [email, setEmail] = useState(false);
+  const [target, setTarget] = useState('PENGURUS');
+  const [publishAt, setPublishAt] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<ApiError | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+
+  const { rows, error: listError, reload } = usePaged<Log>('/communications/notification-logs?per_page=50');
+  const err = (k: string) => error?.details?.[k]?.[0];
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSuccess(null);
+    const channels = [app && 'APLIKASI', email && 'EMAIL'].filter(Boolean) as string[];
+    if (!channels.length) return setError(new ApiError(422, 'ERR-VAL-01', 'Pilih minimal satu kanal.'));
+    setSaving(true);
+    try {
+      await api.post('/communications/announcements', {
+        title: title.trim(),
+        message: message.trim(),
+        channels,
+        target_group: target,
+        ...(publishAt ? { publish_at: publishAt } : {}),
+      });
+      setSuccess(publishAt ? 'Pengumuman dijadwalkan.' : 'Pengumuman dikirim.');
+      setTitle('');
+      setMessage('');
+      setPublishAt('');
+      reload();
+    } catch (e2) {
+      setError(e2 as ApiError);
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <TableFormPage<Log>
       code="SCR-36"
@@ -27,32 +74,39 @@ export default function AnnouncementList() {
       title="Pengumuman & Templat Notifikasi"
       formSide="left"
       formTitle="Buat Pengumuman"
-      submitLabel="Jadwalkan"
+      submitLabel="Kirim / Jadwalkan"
+      onSubmit={submit}
+      loading={saving}
       form={
         <>
-          <Input no={1} label="Judul" required maxLength={150} defaultValue="Misa Malam Natal KMK UNS 2026" />
-          <Textarea no={2} label="Pesan" required maxLength={1000} rows={4} defaultValue="Misa Malam Natal KMK UNS akan dilaksanakan Kamis, 24 Desember 2026 pukul 19.00 di Aula Gereja Kampus." />
+          {success && <Alert tone="success">{success}</Alert>}
+          {error && !error.details && <Alert tone="error">{error.message}</Alert>}
+          <Input no={1} label="Judul" required maxLength={150} value={title} onChange={(e) => setTitle(e.target.value)} error={err('title')} />
+          <Textarea no={2} label="Pesan" required maxLength={1000} rows={4} value={message} onChange={(e) => setMessage(e.target.value)} error={err('message')} />
           <div className="space-y-1.5">
             <p className="field-label">Kanal <span className="text-rose-600">*</span></p>
             <div className="flex gap-5 text-sm text-ink/85">
-              <label className="flex items-center gap-2"><input type="checkbox" className="check" defaultChecked /> Aplikasi</label>
-              <label className="flex items-center gap-2"><input type="checkbox" className="check" defaultChecked /> Email</label>
+              <label className="flex items-center gap-2"><input type="checkbox" className="check" checked={app} onChange={(e) => setApp(e.target.checked)} /> Aplikasi</label>
+              <label className="flex items-center gap-2"><input type="checkbox" className="check" checked={email} onChange={(e) => setEmail(e.target.checked)} /> Email</label>
             </div>
-            <p className="text-xs text-ink/55">WhatsApp tidak dikirim otomatis; gunakan tautan wa.me.</p>
+            <p className="text-xs text-ink/55">WhatsApp tidak dikirim otomatis; gunakan tautan wa.me. Email baru terkirim setelah SMTP dikonfigurasi.</p>
+            {err('channels') && <p className="text-xs text-rose-600">{err('channels')}</p>}
           </div>
-          <Select no={4} label="Kelompok Penerima" required options={['Semua pengurus', 'Semua umat', 'Mahasiswa', 'Panitia Natal']} />
-          <Input no={5} label="Jadwal Kirim" type="datetime-local" defaultValue="2026-12-20T08:00" hint="Kosongkan untuk kirim sekarang" />
+          <Select no={4} label="Kelompok Penerima" required value={target} onChange={(e) => setTarget(e.target.value)} options={TARGETS} error={err('target_group')} />
+          <Input no={5} label="Jadwal Kirim" type="datetime-local" value={publishAt} onChange={(e) => setPublishAt(e.target.value)} hint="Kosongkan untuk kirim sekarang" error={err('publish_at')} />
         </>
       }
       listTitle="Log Pengiriman"
-      rows={DUMMY}
-      rowKey={(l) => l.id}
+      afterTable={listError && <Alert tone="error">{listError.message}</Alert>}
+      rows={rows}
+      rowKey={(l) => l.log_id}
       columns={[
-        { header: 'Penerima', cell: (l) => l.to },
+        { header: 'Pengumuman', cell: (l) => l.announcement_title ?? '—' },
+        { header: 'Penerima', cell: (l) => l.recipient },
         { header: 'Kanal', cell: (l) => <span className="font-mono text-[12px]">{l.channel}</span> },
-        { header: 'Waktu', cell: (l) => <span className="whitespace-nowrap font-mono text-[12.5px]">{l.time}</span> },
+        { header: 'Waktu', cell: (l) => <span className="whitespace-nowrap font-mono text-[12.5px]">{tanggalJam(l.sent_at ?? l.created_at)}</span> },
         { header: 'Status', cell: (l) => <Badge status={l.status} /> },
-        { header: 'Percobaan', cell: (l) => l.tries, align: 'center' },
+        { header: 'Percobaan', cell: (l) => `${l.attempts}/3`, align: 'center' },
       ]}
     />
   );

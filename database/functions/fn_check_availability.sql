@@ -109,7 +109,8 @@ RETURN
   -- ----------------------------------------------------------
   -- LITURGI
   -- FSD-2.27 BR-66
-  -- Hanya jadwal TERBIT memblokir slot.
+  -- Jadwal DRAFT dan TERBIT memblokir slot (DRAFT = slot sudah dipesan Liturgi).
+  -- Jadwal BATAL tidak memblokir.
   -- ----------------------------------------------------------
 
   SELECT
@@ -121,7 +122,7 @@ RETURN
 
   FROM dbo.liturgy_schedules ls
 
-  WHERE ls.status = N'TERBIT'
+  WHERE ls.status IN (N'DRAFT', N'TERBIT')
     AND ls.room_id = @room_id
 
     AND ls.start_at < @end_at

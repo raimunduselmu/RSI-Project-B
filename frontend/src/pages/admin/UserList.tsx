@@ -1,8 +1,8 @@
 
 // SCR-04 Manajemen Pengguna (FSD-2.3, 2.4) — Integrasi Backend
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { TableFormPage, TrackingCode } from '@/components/templates';
-import { Alert, Badge, Card, Input, Toggle } from '@/components/ui';
+import { Alert, Badge, Card, Input } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 
 interface UserRow {
@@ -25,9 +25,17 @@ interface ResetPasswordResponse {
   temporary_password: string;
 }
 
+// Peran yang bisa diberikan (sama dengan ROLES di backend)
+const ROLE_OPTIONS = ['Admin', 'Sarpras', 'PHT', 'Liturgi', 'Bendahara', 'Pastor'];
+const EMPTY_FORM = { full_name: '', username: '', email: '', phone: '', division: '' };
+
 export default function UserList() {
   const [users, setUsers] = useState<UserRow[]>([]);
-  const [active, setActive] = useState(true);
+  // Form tambah pengguna (POST /users). Akun baru aktif dan wajib ganti password saat login pertama.
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [roles, setRoles] = useState<string[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState<ApiError | null>(null);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -108,6 +116,34 @@ export default function UserList() {
       );
     } finally {
       setResettingId(null);
+    }
+  };
+
+  const setField = (k: keyof typeof EMPTY_FORM) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const fieldErr = (k: string) => formError?.details?.[k]?.[0];
+
+  const createUser = async (e?: FormEvent) => {
+    e?.preventDefault();
+    setFormError(null);
+    setTempPassword(null);
+    setSaving(true);
+    try {
+      const result = await api.post<{ user: UserRow; temporary_password: string }>('/users', {
+        full_name: form.full_name.trim(),
+        username: form.username.trim(),
+        email: form.email.trim(),
+        phone: form.phone.trim(),
+        division: form.division.trim(),
+        roles,
+      });
+      setTempPassword({ username: result.user?.username ?? form.username.trim(), password: result.temporary_password });
+      setForm(EMPTY_FORM);
+      setRoles([]);
+      await loadUsers();
+    } catch (err) {
+      setFormError(err as ApiError);
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -254,19 +290,38 @@ export default function UserList() {
       }
       formTitle="Tambah Pengurus"
       submitLabel="Simpan Pengguna"
+      onSubmit={createUser}
+      loading={saving}
       form={
         <>
-          <p className="text-sm text-ink/60">
-            Form tambah pengguna belum dihubungkan ke endpoint
-            pembuatan akun. Gunakan fitur reset password untuk
-            pengujian akun yang sudah tersedia.
-          </p>
-
-          <Toggle
-            checked={active}
-            onChange={setActive}
-            label="Status aktif"
-          />
+          {formError && !formError.details && <Alert tone="error">{formError.message}</Alert>}
+          <Input no={1} label="Nama Lengkap" required maxLength={100} value={form.full_name} onChange={setField('full_name')} error={fieldErr('full_name')} />
+          <Input no={2} label="Username" required maxLength={50} placeholder="mis. agnes.liturgi" value={form.username} onChange={setField('username')} error={fieldErr('username')} />
+          <div className="grid grid-cols-2 gap-3">
+            <Input label="Email" type="email" value={form.email} onChange={setField('email')} error={fieldErr('email')} />
+            <Input label="Telepon" value={form.phone} onChange={setField('phone')} error={fieldErr('phone')} />
+          </div>
+          <Input label="Divisi" maxLength={100} value={form.division} onChange={setField('division')} error={fieldErr('division')} />
+          <div className="space-y-1.5">
+            <p className="field-label">
+              Role <span className="text-rose-600">*</span>
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              {ROLE_OPTIONS.map((r) => (
+                <label key={r} className="flex items-center gap-2 text-sm text-ink/80">
+                  <input
+                    type="checkbox"
+                    className="check"
+                    checked={roles.includes(r)}
+                    onChange={(e) => setRoles((cur) => (e.target.checked ? [...cur, r] : cur.filter((x) => x !== r)))}
+                  />
+                  {r}
+                </label>
+              ))}
+            </div>
+            {fieldErr('roles') && <p className="text-xs text-rose-600">{fieldErr('roles')}</p>}
+          </div>
+          <p className="text-xs text-ink/55">Password sementara ditampilkan sekali setelah disimpan. Pengguna wajib menggantinya saat login pertama.</p>
         </>
       }
     />

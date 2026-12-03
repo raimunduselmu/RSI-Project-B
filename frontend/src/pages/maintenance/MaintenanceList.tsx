@@ -328,7 +328,7 @@ export default function MaintenanceList() {
                   setError('');
                   setSuccess('');
                 }}
-                className="rounded-lg bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-800"
+                className="rounded-lg bg-ember-500 px-4 py-2 text-sm font-semibold text-white hover:bg-ember-600"
               >
                 {showForm ? 'Tutup Form' : '+ Buat Jadwal'}
               </button>
@@ -374,7 +374,7 @@ export default function MaintenanceList() {
 
         <Card>
           <p className="text-sm text-stone-500">Jadwal Aktif</p>
-          <p className="mt-2 text-2xl font-bold text-brand-700">
+          <p className="mt-2 text-2xl font-bold text-ember-700">
             {loading ? '...' : activeCount}
           </p>
         </Card>
@@ -405,7 +405,7 @@ export default function MaintenanceList() {
                     setForm({ ...form, asset_id: event.target.value })
                   }
                   disabled={loading || assets.length === 0}
-                  className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm outline-none focus:border-brand-600"
+                  className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm outline-none focus:border-ember-500"
                   required
                 >
                   <option value="">Pilih aset</option>
@@ -439,7 +439,7 @@ export default function MaintenanceList() {
                     setForm({ ...form, task_name: event.target.value })
                   }
                   placeholder="Contoh: Pemeriksaan AC"
-                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-brand-600"
+                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-ember-500"
                   required
                 />
               </div>
@@ -458,7 +458,7 @@ export default function MaintenanceList() {
                   onChange={(event) =>
                     setForm({ ...form, next_due_date: event.target.value })
                   }
-                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-brand-600"
+                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-ember-500"
                   required
                 />
               </div>
@@ -480,7 +480,7 @@ export default function MaintenanceList() {
                     setForm({ ...form, interval_days: event.target.value })
                   }
                   placeholder="Kosongkan untuk default kategori aset"
-                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-brand-600"
+                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-ember-500"
                 />
               </div>
 
@@ -503,7 +503,7 @@ export default function MaintenanceList() {
                       reminder_days_before: event.target.value,
                     })
                   }
-                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-brand-600"
+                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-ember-500"
                   required
                 />
               </div>
@@ -525,7 +525,7 @@ export default function MaintenanceList() {
               <button
                 type="submit"
                 disabled={saving || loading || assets.length === 0}
-                className="rounded-lg bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-50"
+                className="rounded-lg bg-ember-500 px-4 py-2 text-sm font-semibold text-white hover:bg-ember-600 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {saving ? 'Menyimpan...' : 'Simpan Jadwal'}
               </button>
@@ -541,20 +541,20 @@ export default function MaintenanceList() {
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Cari nama aset, kode aset, atau tugas pemeliharaan..."
-            className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-brand-600 md:max-w-md"
+            className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-ember-500 md:max-w-md"
           />
         </div>
 
         <div className="overflow-x-auto rounded-lg border border-stone-200">
           <table className="min-w-full divide-y divide-stone-200 text-sm">
-            <thead className="bg-brand-50">
+            <thead className="bg-ember-50">
               <tr>
-                <th className="px-4 py-3 text-left font-semibold text-brand-900">Aset</th>
-                <th className="px-4 py-3 text-left font-semibold text-brand-900">Tugas</th>
-                <th className="px-4 py-3 text-left font-semibold text-brand-900">Jadwal Berikutnya</th>
-                <th className="px-4 py-3 text-left font-semibold text-brand-900">Pelaksanaan Terakhir</th>
-                <th className="px-4 py-3 text-left font-semibold text-brand-900">Status</th>
-                <th className="px-4 py-3 text-right font-semibold text-brand-900">Aksi</th>
+                <th className="px-4 py-3 text-left font-semibold text-ink">Aset</th>
+                <th className="px-4 py-3 text-left font-semibold text-ink">Tugas</th>
+                <th className="px-4 py-3 text-left font-semibold text-ink">Jadwal Berikutnya</th>
+                <th className="px-4 py-3 text-left font-semibold text-ink">Pelaksanaan Terakhir</th>
+                <th className="px-4 py-3 text-left font-semibold text-ink">Status</th>
+                <th className="px-4 py-3 text-right font-semibold text-ink">Aksi</th>
               </tr>
             </thead>
 
@@ -598,7 +598,7 @@ export default function MaintenanceList() {
                       <button
                         type="button"
                         onClick={() => void openLogs(item)}
-                        className="text-sm font-medium text-brand-700 hover:text-brand-900"
+                        className="text-sm font-medium text-ember-700 hover:text-ember-800"
                       >
                         Riwayat
                       </button>
@@ -626,7 +626,7 @@ export default function MaintenanceList() {
                     setError('');
                     setSuccess('');
                   }}
-                  className="rounded-lg bg-brand-700 px-3 py-2 text-sm font-semibold text-white hover:bg-brand-800"
+                  className="rounded-lg bg-ember-500 px-3 py-2 text-sm font-semibold text-white hover:bg-ember-600"
                 >
                   {showLogForm ? 'Tutup Form' : '+ Catat Pelaksanaan'}
                 </button>
@@ -661,7 +661,7 @@ export default function MaintenanceList() {
                     onChange={(event) =>
                       setLogForm({ ...logForm, performed_date: event.target.value })
                     }
-                    className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-brand-600"
+                    className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-ember-500"
                     required
                   />
                 </div>
@@ -679,7 +679,7 @@ export default function MaintenanceList() {
                     onChange={(event) =>
                       setLogForm({ ...logForm, performed_by: event.target.value })
                     }
-                    className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-brand-600"
+                    className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-ember-500"
                     required
                   />
                 </div>
@@ -697,7 +697,7 @@ export default function MaintenanceList() {
                         result_condition: event.target.value as MaintenanceLog['result_condition'],
                       })
                     }
-                    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm outline-none focus:border-brand-600"
+                    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm outline-none focus:border-ember-500"
                   >
                     <option value="BAIK">Baik</option>
                     <option value="RUSAK_RINGAN">Rusak Ringan</option>
@@ -717,7 +717,7 @@ export default function MaintenanceList() {
                     onChange={(event) =>
                       setLogForm({ ...logForm, notes: event.target.value })
                     }
-                    className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-brand-600"
+                    className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-ember-500"
                     placeholder="Catatan hasil pemeliharaan (opsional)"
                   />
                 </div>
@@ -727,7 +727,7 @@ export default function MaintenanceList() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="rounded-lg bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-800 disabled:opacity-50"
+                  className="rounded-lg bg-ember-500 px-4 py-2 text-sm font-semibold text-white hover:bg-ember-600 disabled:opacity-50"
                 >
                   {saving ? 'Menyimpan...' : 'Simpan Pelaksanaan'}
                 </button>

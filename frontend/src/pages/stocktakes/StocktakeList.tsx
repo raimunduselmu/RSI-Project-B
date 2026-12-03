@@ -352,6 +352,11 @@ export default function StocktakeList() {
     }
   }
 
+  // Pesan error tampil di atas halaman; gulir ke sana agar tidak terlewat saat sedang di daftar aset
+  useEffect(() => {
+    if (error) document.getElementById('stocktake-error')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [error]);
+
   const isOpen = activeStocktake?.status === 'TERBUKA';
   const progress = activeStocktake?.total_items
     ? Math.min(
@@ -375,7 +380,7 @@ export default function StocktakeList() {
               setError('');
               setNotice('');
             }}
-            className="rounded-lg bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-lg bg-ember-500 px-4 py-2 text-sm font-semibold text-white hover:bg-ember-600 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {showForm ? 'Tutup Form' : '+ Buat Periode'}
           </button>
@@ -399,6 +404,7 @@ export default function StocktakeList() {
 
       {error && (
         <div
+          id="stocktake-error"
           role="alert"
           className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
         >
@@ -416,7 +422,7 @@ export default function StocktakeList() {
 
         <Card>
           <p className="text-sm text-stone-500">Total Aset Periode</p>
-          <p className="mt-2 text-2xl font-bold text-brand-700">
+          <p className="mt-2 text-2xl font-bold text-ember-700">
             {loading ? '...' : activeStocktake?.total_items ?? totalAssets}
           </p>
         </Card>
@@ -449,7 +455,7 @@ export default function StocktakeList() {
                   placeholder="Contoh: Stock Opname Semester Ganjil 2026"
                   maxLength={150}
                   minLength={3}
-                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-brand-600"
+                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-ember-500"
                   required
                 />
               </div>
@@ -466,7 +472,7 @@ export default function StocktakeList() {
                   type="date"
                   value={periodDate}
                   onChange={(event) => setPeriodDate(event.target.value)}
-                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-brand-600"
+                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-ember-500"
                 />
               </div>
             </div>
@@ -487,7 +493,7 @@ export default function StocktakeList() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="rounded-lg bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-800 disabled:opacity-50"
+                className="rounded-lg bg-ember-500 px-4 py-2 text-sm font-semibold text-white hover:bg-ember-600 disabled:opacity-50"
               >
                 {submitting ? 'Menyimpan...' : 'Buat Periode'}
               </button>
@@ -508,14 +514,14 @@ export default function StocktakeList() {
         ) : (
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-stone-200 text-sm">
-              <thead className="bg-brand-50">
+              <thead className="bg-ember-50">
                 <tr>
-                  <th className="px-4 py-3 text-left font-semibold text-brand-900">Nama Periode</th>
-                  <th className="px-4 py-3 text-left font-semibold text-brand-900">Tanggal</th>
-                  <th className="px-4 py-3 text-left font-semibold text-brand-900">Jumlah Aset</th>
-                  <th className="px-4 py-3 text-left font-semibold text-brand-900">Progres</th>
-                  <th className="px-4 py-3 text-left font-semibold text-brand-900">Status</th>
-                  <th className="px-4 py-3 text-left font-semibold text-brand-900">Aksi</th>
+                  <th className="px-4 py-3 text-left font-semibold text-ink">Nama Periode</th>
+                  <th className="px-4 py-3 text-left font-semibold text-ink">Tanggal</th>
+                  <th className="px-4 py-3 text-left font-semibold text-ink">Jumlah Aset</th>
+                  <th className="px-4 py-3 text-left font-semibold text-ink">Progres</th>
+                  <th className="px-4 py-3 text-left font-semibold text-ink">Status</th>
+                  <th className="px-4 py-3 text-left font-semibold text-ink">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-stone-100">
@@ -554,7 +560,7 @@ export default function StocktakeList() {
                           setError('');
                           setNotice('');
                         }}
-                        className="font-medium text-brand-700 hover:text-brand-900"
+                        className="font-medium text-ember-700 hover:text-ember-800"
                       >
                         Lihat Pemeriksaan
                       </button>
@@ -595,10 +601,15 @@ export default function StocktakeList() {
                 type="button"
                 onClick={closeStocktake}
                 disabled={closing}
-                className="rounded-lg bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-800 disabled:opacity-50"
+                className="rounded-lg bg-ember-500 px-4 py-2 text-sm font-semibold text-white hover:bg-ember-600 disabled:opacity-50"
               >
                 {closing ? 'Menutup...' : 'Tutup Periode'}
               </button>
+            )}
+            {isOpen && activeStocktake.belum_diperiksa > 0 && (
+              <p className="w-full text-xs text-amber-700">
+                Periode baru bisa ditutup setelah semua aset diperiksa atau diberi catatan. Aset yang tidak ditemukan wajib diberi catatan.
+              </p>
             )}
           </div>
 
@@ -644,7 +655,7 @@ export default function StocktakeList() {
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Cari kode atau nama aset..."
-                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-brand-600"
+                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-ember-500"
               />
             </div>
             <div>
@@ -660,7 +671,7 @@ export default function StocktakeList() {
                 onChange={(event) =>
                   setItemState(event.target.value as ItemState | '')
                 }
-                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-brand-600"
+                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-ember-500"
               >
                 <option value="">Semua Status</option>
                 <option value="BELUM">Belum Diperiksa</option>
@@ -713,7 +724,7 @@ export default function StocktakeList() {
                             : item.found === false
                               ? 'bg-red-100 text-red-800'
                               : item.note
-                                ? 'bg-blue-100 text-blue-800'
+                                ? 'bg-stone-200 text-stone-700'
                                 : 'bg-amber-100 text-amber-800'
                         }`}
                       >
@@ -850,7 +861,7 @@ export default function StocktakeList() {
                           type="button"
                           onClick={() => saveCheck(item)}
                           disabled={isSaving || !draft.found}
-                          className="rounded-lg bg-brand-700 px-3 py-2 text-xs font-semibold text-white hover:bg-brand-800 disabled:opacity-50"
+                          className="rounded-lg bg-ember-500 px-3 py-2 text-xs font-semibold text-white hover:bg-ember-600 disabled:opacity-50"
                         >
                           {isSaving ? 'Menyimpan...' : 'Simpan Hasil Pemeriksaan'}
                         </button>

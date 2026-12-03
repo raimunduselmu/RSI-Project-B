@@ -91,9 +91,10 @@ function buildAuditFilter(input: ListAuditLogsQuery) {
     WHERE
       (
         @user_email IS NULL
-        OR al.user_email LIKE
-          N'%' + @user_email + N'%'
-          ESCAPE N'\\'
+        -- Kolom filter di layar bernama "Username": cocokkan username, nama, atau email
+        OR al.user_email LIKE N'%' + @user_email + N'%' ESCAPE N'\\'
+        OR v.username LIKE N'%' + @user_email + N'%' ESCAPE N'\\'
+        OR v.full_name LIKE N'%' + @user_email + N'%' ESCAPE N'\\'
       )
       AND (
         @action_type IS NULL
