@@ -242,7 +242,7 @@ function Tooltip({ label }: { label: string }) {
 export function LogoMark({ size = 40 }: { size?: number }) {
   return (
     <span
-      className="relative flex shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-brand-400 via-ember-500 to-ember-300 text-white shadow-soft ring-1 ring-slate-900/10"
+      className="relative flex shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-ember-400 to-ember-600 text-white shadow-soft ring-1 ring-slate-900/10"
       style={{ width: size, height: size }}
     >
       <Icon name="church" size={Math.round(size * 0.5)} />

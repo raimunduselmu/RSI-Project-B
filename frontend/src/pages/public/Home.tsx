@@ -2,67 +2,71 @@
 import { Link } from 'react-router-dom';
 import { useReveal } from '@/hooks/useReveal';
 import { Icon, type IconName } from '@/components/ui';
+import gerejaKampus from '@/assets/gereja-kampus-uns.jpg';
 
-const SERVICES: { no: number; to: string; icon: IconName; title: string; desc: string; glow: string }[] = [
-  { no: 3, to: '/calendar', icon: 'calendar', title: 'Cek Kalender', desc: 'Lihat ketersediaan ruangan dan aset Gereja Kampus.', glow: 'from-ember-400/50' },
-  { no: 4, to: '/borrow', icon: 'clipboard', title: 'Ajukan Peminjaman', desc: 'Pinjam ruangan atau barang untuk kegiatan Anda.', glow: 'from-ember-400/40' },
-  { no: 5, to: '/transparansi', icon: 'handHeart', title: 'Transparansi Donatur', desc: 'Ringkasan donasi dan aset hasil sumbangan.', glow: 'from-pink-400/40' },
-  { no: 6, to: '/liturgy/schedule', icon: 'book', title: 'Jadwal Ibadah & Kegiatan', desc: 'Jadwal misa, ibadah, dan pendaftaran kegiatan.', glow: 'from-violet-400/40' },
-  { no: 7, to: '/pastoral/intentions', icon: 'church', title: 'Ajukan Intensi / Pendampingan', desc: 'Permohonan misa intensi, konseling, atau kunjungan.', glow: 'from-brand-300/40' },
-  { no: 8, to: '/status', icon: 'search', title: 'Cek Status', desc: 'Pantau pengajuan dengan kode lacak dan nomor HP.', glow: 'from-ember-300/40' },
+const SERVICES: { to: string; icon: IconName; title: string; desc: string }[] = [
+  { to: '/calendar', icon: 'calendar', title: 'Cek Kalender', desc: 'Lihat ketersediaan ruangan dan aset Gereja Kampus.' },
+  { to: '/borrow', icon: 'clipboard', title: 'Ajukan Peminjaman', desc: 'Pinjam ruangan atau barang untuk kegiatan Anda.' },
+  { to: '/transparansi', icon: 'handHeart', title: 'Transparansi Donatur', desc: 'Ringkasan donasi dan aset hasil sumbangan.' },
+  { to: '/liturgy/schedule', icon: 'book', title: 'Jadwal Ibadah', desc: 'Jadwal misa, ibadah, dan kegiatan terbaru.' },
+  { to: '/pastoral/intentions', icon: 'church', title: 'Intensi & Pendampingan', desc: 'Misa intensi, konseling, atau kunjungan.' },
+  { to: '/status', icon: 'search', title: 'Cek Status', desc: 'Pantau pengajuan dengan kode lacak.' },
 ];
 
 export default function Home() {
   const servicesRef = useReveal<HTMLDivElement>();
   return (
     <div className="-mt-10">
-      {/* hero */}
-      <section className="relative flex min-h-[560px] flex-col items-center justify-center py-16 text-center">
-        <div className="hero-glow anim-glow" />
-        <span className="eyebrow anim-fade-up">Gereja Kampus Universitas Sebelas Maret</span>
-        <h1 className="anim-fade-up mt-6 max-w-4xl [animation-delay:120ms] font-display text-5xl leading-[1.02] sm:text-7xl">
-          Layanan Gereja Kampus,
-          <br />
-          dalam <em className="text-flux pr-2">satu tempat.</em>
-        </h1>
-        <p className="anim-fade-up mt-6 max-w-xl font-mono [animation-delay:240ms] text-[13px] leading-relaxed text-ink/70">
-          Semua layanan di bawah ini dapat digunakan umat dan tamu tanpa login. Simpan kode pengajuan untuk mengecek status kapan saja.
-        </p>
-
-
-        {/* tombol bulat bercahaya */}
-        <Link
-          to="/borrow"
-          className="anim-fade-up anim-float group relative mt-12 flex h-28 w-28 [animation-delay:360ms] flex-col items-center justify-center rounded-full border border-slate-900/[0.14] bg-white font-mono text-xs text-ink/90 backdrop-blur-xl transition hover:scale-105"
-        >
-          <span className="absolute inset-0 -z-10 rounded-full bg-ember-500/60 blur-2xl transition group-hover:bg-ember-400/80" />
-          <span className="anim-ping-slow absolute inset-0 rounded-full border border-ember-300/60" />
-          <span className="absolute -inset-3 rounded-full border border-slate-900/[0.08]" />
-          <Icon name="sparkles" size={20} className="mb-1" />
-          Ajukan
-        </Link>
+      {/* ===== hero: teks kiri, foto gereja kanan ===== */}
+      <section className="grid items-center gap-10 py-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-14 lg:py-20">
+        <div>
+          <div className="max-w-xl">
+            <h1 className="anim-fade-up font-display text-5xl leading-[1.03] text-ink sm:text-6xl">
+              Layanan Gereja Kampus, dalam satu tempat.
+            </h1>
+            <p className="anim-fade-up mt-5 max-w-lg text-base leading-relaxed text-ink/75 [animation-delay:120ms]">
+              Sistem Informasi Manajemen Terpadu Gereja Kampus KMK UNS menyatukan peminjaman sarana, jadwal ibadah, kegiatan, layanan pastoral, dan transparansi donasi. Umat dan tamu dapat memakainya tanpa login.
+            </p>
+          </div>
+        </div>
+        <div className="anim-fade-up relative [animation-delay:200ms]">
+          <div className="absolute -inset-4 -z-10 rounded-[28px] bg-ember-500/15 blur-2xl" aria-hidden />
+          <div className="overflow-hidden rounded-2xl shadow-glass ring-1 ring-ember-500/15">
+            <img src={gerejaKampus} alt="Gereja Kampus Universitas Sebelas Maret" className="hero-photo aspect-[4/3] w-full object-cover object-[80%_center]" />
+          </div>
+        </div>
       </section>
 
-      {/* layanan */}
-      <section ref={servicesRef}>
-        <p className="reveal eyebrow mb-5">Layanan Publik</p>
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      {/* latar animasi oranye untuk bagian bawah beranda */}
+      <div className="home-bg" aria-hidden>
+        <div className="home-lines" />
+        <div className="home-blob home-blob-1" />
+        <div className="home-blob home-blob-2" />
+        <div className="home-blob home-blob-3" />
+      </div>
+
+      {/* ===== layanan publik ===== */}
+      <section ref={servicesRef} className="border-t border-ember-500/15 pb-6 pt-14">
+        <div className="reveal text-center">
+          <p className="text-xs font-semibold uppercase tracking-wider text-ember-600">Layanan Publik</p>
+          <h2 className="mt-2 font-display text-4xl font-normal text-ink">Layanan untuk umat dan tamu</h2>
+        </div>
+        <div className="mt-8 grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-6">
           {SERVICES.map((s, i) => (
-            <Link key={s.to} to={s.to} style={{ transitionDelay: `${i * 90}ms` }} className="reveal group relative rounded-[22px] bg-gradient-to-b from-transparent via-transparent to-ember-400/30 p-px">
-              <div className={`absolute inset-0 -z-10 rounded-[22px] bg-gradient-to-b ${s.glow} to-transparent opacity-0 blur-xl transition group-hover:opacity-100`} />
-              <div className="flex h-full flex-col rounded-[21px] bg-white/80 p-6 backdrop-blur-xl transition group-hover:bg-white/80">
-                <div className="flex items-start justify-between">
-                  <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-900/[0.08] bg-white text-ink transition duration-300 group-hover:rotate-[-8deg] group-hover:scale-110 group-hover:border-ember-300/50 group-hover:bg-ember-500/20 group-hover:text-ember-700 group-hover:shadow-soft">
-                    <Icon name={s.icon} size={20} />
-                  </span>
-                  <span className="font-mono text-[11px] text-ink/40">0{s.no - 2}</span>
-                </div>
-                <h2 className="mt-6 font-display text-2xl font-normal">{s.title}</h2>
-                <p className="mt-1.5 text-sm text-ink/65">{s.desc}</p>
-                <span className="mt-6 inline-flex items-center gap-1.5 font-mono text-[11px] text-ink/55 transition group-hover:text-ink">
-                  Buka layanan <Icon name="arrowUpRight" size={13} />
-                </span>
-              </div>
+            <Link
+              key={s.to}
+              to={s.to}
+              style={{ transitionDelay: `${i * 70}ms` }}
+              className="reveal group flex flex-col items-center rounded-2xl border border-slate-900/[0.07] bg-white/90 px-4 py-6 text-center shadow-glass backdrop-blur transition-colors hover:border-ember-400/60"
+            >
+              <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-ember-500/10 text-ember-600 transition duration-300 group-hover:scale-110 group-hover:bg-ember-500 group-hover:text-white">
+                <Icon name={s.icon} size={22} />
+              </span>
+              <h3 className="mt-4 text-[15px] font-semibold text-ink">{s.title}</h3>
+              <p className="mt-1.5 text-xs leading-relaxed text-ink/60">{s.desc}</p>
+              <span className="mt-auto inline-flex items-center gap-1 pt-4 text-xs font-semibold text-ember-600 transition group-hover:gap-2">
+                Buka <Icon name="arrowRight" size={13} />
+              </span>
             </Link>
           ))}
         </div>
