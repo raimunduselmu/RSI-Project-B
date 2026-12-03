@@ -13,8 +13,6 @@ export const PENDING_BACKEND: { path: string; endpoint: string; publicOnly?: boo
   { path: '/stocktake', endpoint: 'GET/POST /stocktakes' },
   { path: '/admin/periods', endpoint: 'GET/POST /periods, /officers' },
   { path: '/handover', endpoint: 'GET/POST /handovers' },
-  { path: '/liturgy/schedule', endpoint: 'GET/POST /liturgy-schedules' },
-  { path: '/liturgy/assignments', endpoint: 'GET/POST /liturgy-schedules/:id/assignments' },
   { path: '/events', endpoint: 'GET/POST /events (publik: GET /public/events)' },
   { path: '/events/:id/participants', endpoint: 'GET/POST /events/:id/registrations' },
   { path: '/events/:id/lpj', endpoint: 'GET /events/:id/report' },
