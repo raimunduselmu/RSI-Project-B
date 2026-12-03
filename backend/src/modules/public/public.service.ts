@@ -4,6 +4,7 @@
 import { AppError } from '../../lib/AppError.js';
 import { samePhone } from '../../lib/phone.js';
 import { query } from '../../lib/sql.js';
+import { writeAudit } from '../../lib/assetRef.js';
 import { sarprasWaLink } from '../loans/loans.service.js';
 
 import type {
@@ -102,6 +103,53 @@ async function loanStatus(
       l.borrower_name,
     ),
   };
+}
+
+/**
+ * FSD-2.46 — Batalkan pengajuan dari halaman Cek Status.
+ * Peminjaman (PJM) boleh dibatalkan selama masih MENUNGGU/DISETUJUI dan waktu mulai belum tiba.
+ * Persetujuan tidak mengubah status aset, jadi cukup mengubah status pengajuan.
+ */
+export async function cancelRequest(code: string, phone: string, ip?: string) {
+  if (!code.startsWith('PJM-')) {
+    // INT, PST, REG menyusul bersama modulnya.
+    throw new AppError('ERR-STS-01');
+  }
+
+  const rows = await query<{ loan_id: string; borrower_phone: string; status: string; start_at: Date }>(
+    `SELECT loan_id, borrower_phone, status, start_at FROM loan_requests WHERE loan_code = @code`,
+    { code },
+  );
+  const l = rows[0];
+  if (!l || !samePhone(l.borrower_phone, phone)) {
+    throw new AppError('ERR-STS-01');
+  }
+  if (!['MENUNGGU', 'DISETUJUI'].includes(l.status)) {
+    throw new AppError('ERR-LOAN-03', 'Pengajuan ini sudah diproses lebih lanjut dan tidak dapat dibatalkan.');
+  }
+  if (new Date(l.start_at).getTime() <= Date.now()) {
+    throw new AppError('ERR-LOAN-03', 'Waktu peminjaman sudah dimulai, pengajuan tidak dapat dibatalkan.');
+  }
+
+  const updated = await query<{ loan_id: string }>(
+    `UPDATE loan_requests SET status = N'DIBATALKAN'
+     OUTPUT inserted.loan_id
+     WHERE loan_code = @code AND status IN (N'MENUNGGU', N'DISETUJUI')`,
+    { code },
+  );
+  if (updated.length === 0) {
+    throw new AppError('ERR-LOAN-03');
+  }
+
+  await writeAudit({
+    action: 'UPDATE',
+    resourceType: 'loan_requests',
+    resourceId: l.loan_id,
+    detail: { status: 'DIBATALKAN', oleh: 'peminjam (cek status publik)', status_sebelumnya: l.status },
+    ip: ip ?? null,
+  });
+
+  return { code, status: 'DIBATALKAN' };
 }
 
 // ==================================================

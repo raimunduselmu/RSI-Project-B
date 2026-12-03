@@ -3,7 +3,7 @@
 // Setelah endpoint selesai di backend: sambungkan halamannya (useFetch/usePaged) lalu HAPUS barisnya dari daftar ini.
 //
 // Yang MASIH 501 di backend (per 3 Des 2026): Events (FSD-2.29–2.31), Pastoral (FSD-2.36–2.37),
-// Serah terima jabatan (FSD-2.26), Ekspor laporan (FSD-2.41), POST /public/status/cancel (FSD-2.46).
+// Serah terima jabatan (FSD-2.26), Ekspor laporan (FSD-2.41).
 // Modul lain sudah memakai data asli.
 
 export const PENDING_BACKEND: { path: string; endpoint: string; publicOnly?: boolean }[] = [

@@ -94,10 +94,12 @@ export const getStatus = asyncHandler(
 
 /** POST /status/cancel — FSD-2.46 */
 export const postStatusCancel = asyncHandler(
-  async (_req, _res) => {
-    throw new AppError(
-      'ERR-SYS-02',
-      'Belum diimplementasikan (FSD-2.46)',
+  async (req, res) => {
+    const { code, phone } = req.body as StatusQuery;
+
+    ok(
+      res,
+      await service.cancelRequest(code, phone, req.ip),
     );
   },
 );
