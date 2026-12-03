@@ -16,7 +16,6 @@ export const PENDING_BACKEND: { path: string; endpoint: string; publicOnly?: boo
   { path: '/events', endpoint: 'GET/POST /events (publik: GET /public/events)' },
   { path: '/events/:id/participants', endpoint: 'GET/POST /events/:id/registrations' },
   { path: '/events/:id/lpj', endpoint: 'GET /events/:id/report' },
-  { path: '/finance/donations', endpoint: 'GET/POST /donations' },
   { path: '/finance/cash', endpoint: 'GET/POST /finance/cash-transactions, /finance/budgets' },
   { path: '/finance/reports', endpoint: 'GET /finance/reports' },
   { path: '/finance/dues/verify', endpoint: 'GET /kas/payments, POST approve/reject' },
@@ -26,7 +25,6 @@ export const PENDING_BACKEND: { path: string; endpoint: string; publicOnly?: boo
   { path: '/admin/users', endpoint: 'GET/POST /users' },
   { path: '/pastoral/intentions', endpoint: 'GET/POST /mass-intentions' },
   { path: '/pastoral/care', endpoint: 'GET/POST /pastoral-cares' },
-  { path: '/transparansi', endpoint: 'GET /public/donor-transparency', publicOnly: true },
 ];
 
 const match = (pattern: string, path: string) => {
