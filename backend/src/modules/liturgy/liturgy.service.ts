@@ -215,7 +215,7 @@ async function assertRoomAvailable(
       FROM dbo.liturgy_schedules
 
       WHERE room_id = @room_id
-        AND status = N'TERBIT'
+        AND status IN (N'DRAFT', N'TERBIT')
 
         AND start_at < @end_at
         AND end_at > @start_at
