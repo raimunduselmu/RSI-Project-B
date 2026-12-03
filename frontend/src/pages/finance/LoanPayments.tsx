@@ -78,7 +78,7 @@ export default function LoanPayments() {
     setLoading(true);
 
     try {
-      await api.post('/cash-transactions', form);
+      await api.post('/finance/cash-transactions', form);
       nav('/finance/cash');
     } catch (err) {
       setError(

@@ -64,7 +64,12 @@ function SchedulePanel({ s, rooms, onDone }: { s: Sched; rooms: Room[]; onDone: 
         repeat ? 'Jadwal mingguan dibuat (DRAFT).' : 'Jadwal dibuat (DRAFT).',
       );
     }
-    return run(() => api.patch(`/liturgy-schedules/${s.schedule_id}`, body), 'Jadwal diperbarui.');
+    // Satu tombol Simpan: data jadwal + tata ibadah (bila isinya berubah; backend menyimpannya sebagai revisi baru)
+    const orderChanged = order.trim() !== '' && order !== (s.worship_order ?? '');
+    return run(async () => {
+      await api.patch(`/liturgy-schedules/${s.schedule_id}`, body);
+      if (orderChanged) await api.patch(`/liturgy-schedules/${s.schedule_id}/worship-order`, { content: order });
+    }, orderChanged ? 'Jadwal dan tata ibadah disimpan.' : 'Jadwal diperbarui.');
   };
 
   return (
@@ -93,11 +98,6 @@ function SchedulePanel({ s, rooms, onDone }: { s: Sched; rooms: Room[]; onDone: 
             <Button type="submit" loading={busy}>
               {isNew ? 'Buat Jadwal' : 'Simpan'}
             </Button>
-            {!isNew && (
-              <Button type="button" variant="secondary" disabled={busy || !order.trim()} onClick={() => run(() => api.patch(`/liturgy-schedules/${s.schedule_id}/worship-order`, { content: order }), 'Tata ibadah disimpan.')}>
-                Simpan Tata Ibadah
-              </Button>
-            )}
             {!isNew && s.status === 'DRAFT' && (
               <Button type="button" variant="secondary" disabled={busy} onClick={() => run(() => api.post(`/liturgy-schedules/${s.schedule_id}/publish`, {}), 'Jadwal diterbitkan.')}>
                 Terbitkan

@@ -79,7 +79,7 @@ export default function FinanceReport() {
       setError('');
 
       try {
-        const result = await api.get<FinanceReportData>('/reports');
+        const result = await api.get<FinanceReportData>('/finance/reports');
 
         if (active) {
           setReport(result);

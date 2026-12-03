@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router-dom';
 import { FormGrid, FormPage, FormSection } from '@/components/templates';
 import { Alert, Input, Select } from '@/components/ui';
 import { api } from '@/lib/api';
+import UsageActive from './UsageActive';
 
 interface Room {
   room_id: number;
@@ -63,6 +64,7 @@ export default function UsageReport() {
   const [loadingOptions, setLoadingOptions] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState('');
+  const [listKey, setListKey] = useState(0); // memicu muat ulang daftar Pemakaian Berlangsung
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -74,7 +76,7 @@ export default function UsageReport() {
 
       try {
         const [roomData, assetPage] = await Promise.all([
-          api.get<Room[]>('/catalog/rooms'),
+          api.get<Room[]>('/rooms'),
           api.page<AssetOption>(
             '/assets?status=TERSEDIA&page=1&per_page=100',
           ),
@@ -197,6 +199,7 @@ export default function UsageReport() {
 
       setNotice('Laporan pemakaian berhasil dikirim dan tercatat di server.');
       setForm(INITIAL_FORM);
+      setListKey((k) => k + 1);
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
@@ -357,6 +360,8 @@ export default function UsageReport() {
           </div>
         )}
       </FormPage>
+
+      <UsageActive refreshKey={listKey} />
     </div>
   );
 }

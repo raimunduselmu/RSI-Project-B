@@ -352,6 +352,11 @@ export default function StocktakeList() {
     }
   }
 
+  // Pesan error tampil di atas halaman; gulir ke sana agar tidak terlewat saat sedang di daftar aset
+  useEffect(() => {
+    if (error) document.getElementById('stocktake-error')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [error]);
+
   const isOpen = activeStocktake?.status === 'TERBUKA';
   const progress = activeStocktake?.total_items
     ? Math.min(
@@ -399,6 +404,7 @@ export default function StocktakeList() {
 
       {error && (
         <div
+          id="stocktake-error"
           role="alert"
           className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
         >
@@ -599,6 +605,11 @@ export default function StocktakeList() {
               >
                 {closing ? 'Menutup...' : 'Tutup Periode'}
               </button>
+            )}
+            {isOpen && activeStocktake.belum_diperiksa > 0 && (
+              <p className="w-full text-xs text-amber-700">
+                Periode baru bisa ditutup setelah semua aset diperiksa atau diberi catatan. Aset yang tidak ditemukan wajib diberi catatan.
+              </p>
             )}
           </div>
 

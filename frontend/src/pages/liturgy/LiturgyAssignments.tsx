@@ -35,6 +35,11 @@ interface Assign {
   confirm_status: 'MENUNGGU' | 'TERIMA' | 'TOLAK';
 }
 
+interface RollResult {
+  assignments: unknown[];
+  skipped: { schedule_id: string; title: string; start_at: string; reason: string }[];
+}
+
 const CONFIRM: Record<Assign['confirm_status'], { label: string; tone: 'amber' | 'green' | 'red' }> = {
   MENUNGGU: { label: 'Menunggu', tone: 'amber' },
   TERIMA: { label: 'Bersedia', tone: 'green' },
@@ -119,8 +124,13 @@ export default function LiturgyAssignments() {
               onSubmit={(e) => {
                 e.preventDefault();
                 run(
-                  () => api.post<unknown[]>('/liturgy-assignments/rolling', { role_type_id: Number(rrid), roll_start: rollStart, roll_end: rollEnd }),
-                  (r) => `Rolling dibuat: ${Array.isArray(r) ? r.length : 0} penugasan.`,
+                  () => api.post<RollResult>('/liturgy-assignments/rolling', { role_type_id: Number(rrid), roll_start: rollStart, roll_end: rollEnd }),
+                  (r) => {
+                    const res = r as RollResult;
+                    const skip = res.skipped ?? [];
+                    const base = `Rolling selesai: ${res.assignments?.length ?? 0} penugasan dibuat`;
+                    return skip.length === 0 ? `${base}.` : `${base}, ${skip.length} jadwal dilewati — ${skip.map((s) => `${s.title} ${waktuWib(s.start_at)} (${s.reason})`).join('; ')}.`;
+                  },
                 );
               }}
             >

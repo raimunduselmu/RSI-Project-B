@@ -68,7 +68,7 @@ export default function AuditLog() {
       subtitle="Catatan append-only seluruh aksi penting."
       filters={
         <>
-          <Input no={1} label="Pengguna (email)" placeholder="email pengguna" value={draft.user_email} onChange={set('user_email')} />
+          <Input no={1} label="Username" placeholder="mis. gregorius.pht" value={draft.user_email} onChange={set('user_email')} />
           <Select no={2} label="Jenis Aksi" value={draft.action_type} onChange={set('action_type')} options={ACTIONS.map((a) => ({ value: a, label: a || 'Semua aksi' }))} />
           <Input no={3} label="Dari Tanggal" type="date" value={draft.date_from} onChange={set('date_from')} />
           <Input no={4} label="Sampai Tanggal" type="date" value={draft.date_to} onChange={set('date_to')} hint="Harus setelah tanggal awal" />

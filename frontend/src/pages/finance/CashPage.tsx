@@ -100,6 +100,10 @@ export default function CashPage() {
   const [busyId, setBusyId] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
   const [showForm, setShowForm] = useState(false);
+  // Pos anggaran (FSD-2.33): rencana dana per keperluan; pengeluaran yang melebihi sisa pos butuh persetujuan PHT
+  const [posName, setPosName] = useState('');
+  const [posAmount, setPosAmount] = useState('');
+  const [posSaving, setPosSaving] = useState(false);
 
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
@@ -124,9 +128,9 @@ export default function CashPage() {
       try {
         const [cashResult, budgetResult] = await Promise.all([
           api.page<CashTransaction>(
-            `/cash-transactions?${params.toString()}`,
+            `/finance/cash-transactions?${params.toString()}`,
           ),
-          api.get<Budget[]>('/budgets'),
+          api.get<Budget[]>('/finance/budgets'),
         ]);
 
         if (!active) return;
@@ -208,7 +212,7 @@ export default function CashPage() {
 
     try {
       const result = await api.post<CashTransaction>(
-        '/cash-transactions',
+        '/finance/cash-transactions',
         formData,
       );
 
@@ -266,7 +270,7 @@ export default function CashPage() {
 
     try {
       await api.post(
-        `/cash-transactions/${encodeURIComponent(id)}/${approve ? 'approve' : 'reject'}`,
+        `/finance/cash-transactions/${encodeURIComponent(id)}/${approve ? 'approve' : 'reject'}`,
         approve ? undefined : { reason },
       );
 
@@ -500,6 +504,67 @@ export default function CashPage() {
         </section>
       )}
 
+      <section className="mb-6 rounded-xl border border-stone-200 bg-white p-5">
+        <h2 className="font-semibold text-stone-800">Pos Anggaran Periode Aktif</h2>
+        <p className="mb-4 mt-1 text-xs text-stone-500">
+          Pengeluaran yang memilih pos dan melebihi sisanya harus disetujui PHT. Pengeluaran tanpa pos tidak dicek.
+        </p>
+        {budgets.length === 0 ? (
+          <p className="mb-4 text-sm text-stone-500">Belum ada pos anggaran.</p>
+        ) : (
+          <div className="mb-4 overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="text-left text-xs uppercase text-stone-500">
+                <tr>
+                  <th className="p-2">Pos</th>
+                  <th className="p-2 text-right">Rencana</th>
+                  <th className="p-2 text-right">Terpakai</th>
+                  <th className="p-2 text-right">Sisa</th>
+                </tr>
+              </thead>
+              <tbody>
+                {budgets.map((b) => (
+                  <tr key={b.budget_id} className="border-t border-stone-100">
+                    <td className="p-2 font-medium">{b.pos_name}</td>
+                    <td className="p-2 text-right">{rupiah(b.planned_amount)}</td>
+                    <td className="p-2 text-right">{rupiah(b.spent_amount)}</td>
+                    <td className={`p-2 text-right ${Number(b.remaining) < 0 ? 'text-red-600' : ''}`}>{rupiah(b.remaining)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {canCreate && (
+          <form
+            className="grid items-end gap-3 md:grid-cols-[1.4fr_1fr_auto]"
+            onSubmit={async (event) => {
+              event.preventDefault();
+              setError('');
+              setMessage('');
+              setPosSaving(true);
+              try {
+                await api.post('/finance/budgets', { pos_name: posName.trim(), planned_amount: Number(posAmount) });
+                setMessage(`Pos anggaran "${posName.trim()}" ditambahkan.`);
+                setPosName('');
+                setPosAmount('');
+                setRefreshKey((key) => key + 1);
+              } catch (err) {
+                setError(err instanceof Error ? err.message : 'Gagal menambah pos anggaran.');
+              } finally {
+                setPosSaving(false);
+              }
+            }}
+          >
+            <Input label="Nama Pos" required minLength={2} maxLength={150} placeholder="mis. Natal" value={posName} onChange={(e) => setPosName(e.target.value)} />
+            <Input label="Nominal Rencana (Rp)" required inputMode="numeric" placeholder="0" value={posAmount} onChange={(e) => setPosAmount(e.target.value.replace(/\D/g, ''))} />
+            <Button type="submit" loading={posSaving}>
+              Tambah Pos
+            </Button>
+          </form>
+        )}
+      </section>
+
       <section className="mb-5 rounded-xl border border-stone-200 bg-white p-4">
         <form
           onSubmit={(event) => {
@@ -679,7 +744,7 @@ export default function CashPage() {
                             import.meta.env.VITE_API_URL ?? '/api/v1';
 
                           window.open(
-                            `${base}/cash-transactions/${encodeURIComponent(item.transaction_id)}/proof`,
+                            `${base}/finance/cash-transactions/${encodeURIComponent(item.transaction_id)}/proof`,
                             '_blank',
                             'noopener,noreferrer',
                           );

@@ -30,6 +30,8 @@ export default function JadwalIbadah() {
   const withOrder = rows.filter((r) => r.worship_order).length;
 
   return (
+    <>
+    {error && <Alert tone="error">Jadwal ibadah gagal dimuat: {error.message}</Alert>}
     <PublicInfoPage<Row>
       code="SCR-25"
       title="Jadwal Ibadah"
@@ -52,5 +54,6 @@ export default function JadwalIbadah() {
         { header: 'Tata Ibadah', align: 'right', cell: (r) => (r.worship_order ? <Badge status="TERSEDIA" /> : <span className="text-ink/40">—</span>) },
       ]}
     />
+    </>
   );
 }
