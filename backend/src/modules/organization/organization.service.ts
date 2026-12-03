@@ -151,6 +151,11 @@ export async function archivePeriod(id: number, confirmName: string, user: AuthU
   if (pending[0]?.n) {
     throw new AppError('ERR-VAL-01', `Masih ada ${pending[0].n} pengajuan iuran kas yang menunggu verifikasi. Selesaikan dulu sebelum mengarsipkan`);
   }
+  // FSD-2.26: serah terima yang belum diputuskan PHT harus selesai dulu
+  const ho = await query<{ n: number }>(`SELECT COUNT(*) AS n FROM handovers WHERE period_id = @id AND status = N'MENUNGGU'`, { id });
+  if (ho[0]?.n) {
+    throw new AppError('ERR-VAL-01', `Masih ada ${ho[0].n} serah terima jabatan yang menunggu persetujuan PHT. Putuskan dulu sebelum mengarsipkan`);
+  }
 
   const affected = await query<{ user_id: string }>(
     `SELECT DISTINCT ur.user_id FROM user_roles ur JOIN officers o ON o.officer_id = ur.officer_id

@@ -10,7 +10,14 @@ interface StatusResult {
   status: string;
   reject_reason: string | null;
   pic_wa_link?: string;
+  schedule?: { start_at: string; end_at: string };
 }
+
+/** Peminjaman & pendaftaran kegiatan boleh dibatalkan selama belum diproses lanjut dan waktu mulai belum tiba (sama dengan aturan backend). */
+const bisaDibatalkan = (r: StatusResult) =>
+  ((r.type === 'PEMINJAMAN' && ['MENUNGGU', 'DISETUJUI'].includes(r.status)) || (r.type === 'PENDAFTARAN' && r.status === 'TERDAFTAR')) &&
+  (!r.schedule || new Date(r.schedule.start_at).getTime() > Date.now());
+
 
 export default function CekStatus() {
   const [code, setCode] = useState('');
@@ -18,11 +25,32 @@ export default function CekStatus() {
   const [result, setResult] = useState<StatusResult | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const [notice, setNotice] = useState('');
+
+  const cancel = async () => {
+    if (!result) return;
+    setCancelling(true);
+    setError('');
+    try {
+      await api.post('/public/status/cancel', { code: result.code, phone: phone.trim() });
+      setResult({ ...result, status: 'DIBATALKAN' });
+      setNotice('Pengajuan berhasil dibatalkan.');
+      setConfirming(false);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Gagal terhubung ke server');
+    } finally {
+      setCancelling(false);
+    }
+  };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError('');
+    setNotice('');
+    setConfirming(false);
     setResult(null);
     try {
       const q = new URLSearchParams({ code: code.trim().toUpperCase(), phone: phone.trim() });
@@ -44,6 +72,7 @@ export default function CekStatus() {
         </Button>
       </form>
       {error && <div className="mt-4"><Alert tone="error">{error}</Alert></div>}
+      {notice && <div className="mt-4"><Alert tone="success">{notice}</Alert></div>}
       {result && (
         <div className="mt-5 rounded-xl border border-slate-900/[0.08] bg-white p-4">
           <div className="flex items-center justify-between">
@@ -56,6 +85,24 @@ export default function CekStatus() {
               Hubungi penanggung jawab via WhatsApp →
             </a>
           )}
+          {bisaDibatalkan(result) &&
+            (confirming ? (
+              <div className="mt-4 space-y-2 rounded-lg bg-rose-50 p-3">
+                <p className="text-sm text-rose-700">Yakin membatalkan pengajuan ini? Pembatalan tidak bisa diurungkan.</p>
+                <div className="flex gap-2">
+                  <Button size="sm" variant="danger" loading={cancelling} onClick={cancel}>
+                    Ya, batalkan
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => setConfirming(false)}>
+                    Tidak
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <Button size="sm" variant="secondary" className="mt-4" onClick={() => setConfirming(true)}>
+                Batalkan Pengajuan
+              </Button>
+            ))}
         </div>
       )}
     </PublicFormPage>

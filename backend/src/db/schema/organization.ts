@@ -42,4 +42,22 @@ export const officers = mssqlTable('officers', {
   endDate: dateOnly('end_date'),
 });
 
-// TODO (FSD-2.26): handovers · (FSD-2.20): committees, committee_members
+// FSD-2.26 Serah terima jabatan per divisi, disetujui PHT (workflow SERAH_TERIMA).
+// checklist = JSON array [{ "label": "...", "done": true }]. Status: MENUNGGU | DISETUJUI | DITOLAK (CHECK di database/constraints/handovers.sql)
+export const handovers = mssqlTable('handovers', {
+  handoverId: uniqueidentifier('handover_id').primaryKey().default(sql`NEWID()`),
+  periodId: int('period_id').notNull().references(() => periods.periodId), // periode asal (yang akan berakhir)
+  divisionId: int('division_id').notNull().references(() => divisions.divisionId),
+  receiverName: nvarchar('receiver_name', { length: 150 }).notNull(), // penerima; boleh belum punya akun
+  nextPeriodName: nvarchar('next_period_name', { length: 20 }), // contoh 2027/2028, periode baru belum dibuat
+  checklist: nvarchar('checklist', { length: 'max' }).notNull(),
+  notes: nvarchar('notes', { length: 255 }),
+  status: nvarchar('status', { length: 20 }).notNull().default('MENUNGGU'),
+  submittedBy: uniqueidentifier('submitted_by').notNull().references(() => users.userId),
+  decidedBy: uniqueidentifier('decided_by').references(() => users.userId),
+  decidedAt: datetime2('decided_at'),
+  decisionNote: nvarchar('decision_note', { length: 'max' }),
+  createdAt: datetime2('created_at').notNull().default(sql`SYSUTCDATETIME()`),
+});
+
+// TODO (FSD-2.20): committees, committee_members

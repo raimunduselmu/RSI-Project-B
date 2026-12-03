@@ -1,5 +1,9 @@
 // FSD-2.40 Dashboard ringkasan per role. Tiap bagian hanya diisi bila pengguna berhak melihatnya.
 import { query } from '../../lib/sql.js';
+import { writeAudit } from '../../lib/assetRef.js';
+import { AppError } from '../../lib/AppError.js';
+import { buildTablePdf } from '../../lib/pdf.js';
+import { buildXlsx } from '../../lib/xlsx.js';
 import { todayWib } from '../../lib/time.js';
 import type { AuthUser } from '../../types/express.js';
 
@@ -95,4 +99,42 @@ export async function summary(user: AuthUser) {
     out.admin = { pengguna_aktif: u.aktif ?? 0, pengguna_nonaktif: u.nonaktif ?? 0, akun_terkunci: u.terkunci ?? 0, email_gagal: failed.c };
   }
   return out;
+}
+
+/* ---------------- FSD-2.41 Ekspor ringkasan dashboard (PHT/Admin) ---------------- */
+type Flat = { butir: string; nilai: string };
+
+/** Ringkasan bertingkat → baris "Butir / Nilai" (contoh: loans.menunggu → 3) */
+function flatten(obj: Record<string, unknown>, prefix = ''): Flat[] {
+  return Object.entries(obj).flatMap(([k, v]) => {
+    if (Array.isArray(v)) return [{ butir: `${prefix}${k}`, nilai: `${v.length} item` }];
+    if (v && typeof v === 'object' && !(v instanceof Date)) return flatten(v as Record<string, unknown>, `${prefix}${k}.`);
+    return [{ butir: `${prefix}${k}`, nilai: v == null ? '-' : String(v) }];
+  });
+}
+
+export async function exportSummary(user: AuthUser, format: 'PDF' | 'XLSX', ip?: string) {
+  const data = await summary(user);
+  const { notifications: _n, my_kas: _k, ...rest } = data; // data pribadi tidak ikut diekspor
+  const rows = flatten(rest);
+  const title = 'Ringkasan Dashboard Lintas Modul';
+  const today = todayWib();
+  const subtitle = `Per ${today} · diekspor oleh ${user.username}`;
+  let file: Buffer;
+  try {
+    file = format === 'PDF'
+      ? Buffer.from(await buildTablePdf({ title, subtitle, columns: [{ header: 'Butir', key: 'butir', width: 3 }, { header: 'Nilai', key: 'nilai', width: 1.5, align: 'right' }], rows, footnote: 'KMK UNS' }))
+      : await buildXlsx([{ name: 'Ringkasan', columns: [{ header: 'Butir', key: 'butir', width: 40 }, { header: 'Nilai', key: 'nilai', width: 20 }], rows: [{ butir: 'Laporan', nilai: title }, { butir: 'Cakupan', nilai: subtitle }, ...rows] }], { title });
+  } catch (e) {
+    console.error('[dashboard] gagal membuat file', e);
+    throw new AppError('ERR-SYS-03');
+  }
+  // BR-45: setiap ekspor dicatat
+  await writeAudit({ userId: user.id, username: user.username, action: 'DATA_EXPORTED', resourceType: 'dashboard', resourceId: 'RINGKASAN', detail: { format, rows: rows.length }, ip });
+  const ext = format === 'PDF' ? 'pdf' : 'xlsx';
+  return {
+    file,
+    filename: `ringkasan-dashboard-${today.replace(/-/g, '')}.${ext}`,
+    mime: format === 'PDF' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  };
 }

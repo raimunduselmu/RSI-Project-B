@@ -1,40 +1,19 @@
 import { asyncHandler } from '../../lib/asyncHandler.js';
-import { AppError } from '../../lib/AppError.js';
-// import { ok, created, paginated } from '../../lib/response.js';
-// import * as service from './pastoral.service.js';
+import { created, ok } from '../../lib/response.js';
+import * as service from './pastoral.service.js';
 
-/** GET /mass-intentions  —  Daftar intensi (FSD-2.36) */
-export const getMassIntentions = asyncHandler(async (_req, _res) => {
-  // TODO: validasi di pastoral.schema.ts, logika di pastoral.service.ts, balas dengan ok()/created()
-  throw new AppError('ERR-SYS-02', 'Belum diimplementasikan (FSD-2.36)');
-});
+/* Intensi misa (FSD-2.36) */
+export const getMassIntentions = asyncHandler(async (req, res) => ok(res, await service.listIntentions(req.query.status as string | undefined)));
+export const getIntentionSchedules = asyncHandler(async (_req, res) => ok(res, await service.upcomingSchedules()));
+export const postMassIntentions = asyncHandler(async (req, res) =>
+  created(res, await service.createIntention(req.body, req.ip), 'Permohonan intensi terkirim. Simpan kode untuk Cek Status'),
+);
+export const updateMassIntentionsById = asyncHandler(async (req, res) => ok(res, await service.updateIntention(req.params.id, req.body, req.user!, req.ip)));
 
-/** POST /mass-intentions  —  Ajukan intensi publik (kode INT) (FSD-2.36) */
-export const postMassIntentions = asyncHandler(async (_req, _res) => {
-  // TODO: validasi di pastoral.schema.ts, logika di pastoral.service.ts, balas dengan ok()/created()
-  throw new AppError('ERR-SYS-02', 'Belum diimplementasikan (FSD-2.36)');
-});
-
-/** PATCH /mass-intentions/:id  —  Konfirmasi/tolak intensi (FSD-2.36) */
-export const updateMassIntentionsById = asyncHandler(async (_req, _res) => {
-  // TODO: validasi di pastoral.schema.ts, logika di pastoral.service.ts, balas dengan ok()/created()
-  throw new AppError('ERR-SYS-02', 'Belum diimplementasikan (FSD-2.36)');
-});
-
-/** GET /pastoral-cares  —  Daftar layanan pastoral (FSD-2.37) */
-export const getPastoralCares = asyncHandler(async (_req, _res) => {
-  // TODO: validasi di pastoral.schema.ts, logika di pastoral.service.ts, balas dengan ok()/created()
-  throw new AppError('ERR-SYS-02', 'Belum diimplementasikan (FSD-2.37)');
-});
-
-/** POST /pastoral-cares  —  Tambah layanan pastoral (FSD-2.37) */
-export const postPastoralCares = asyncHandler(async (_req, _res) => {
-  // TODO: validasi di pastoral.schema.ts, logika di pastoral.service.ts, balas dengan ok()/created()
-  throw new AppError('ERR-SYS-02', 'Belum diimplementasikan (FSD-2.37)');
-});
-
-/** POST /pastoral-cares/requests  —  Permintaan pendampingan publik (kode PST) (FSD-2.37) */
-export const postPastoralCaresRequests = asyncHandler(async (_req, _res) => {
-  // TODO: validasi di pastoral.schema.ts, logika di pastoral.service.ts, balas dengan ok()/created()
-  throw new AppError('ERR-SYS-02', 'Belum diimplementasikan (FSD-2.37)');
-});
+/* Pendampingan pastoral (FSD-2.37) — hanya Pastor */
+export const getPastoralCares = asyncHandler(async (req, res) => ok(res, await service.listCares(req.query.status as string | undefined)));
+export const postPastoralCares = asyncHandler(async (req, res) => created(res, await service.createCare(req.body, req.user!, req.ip), 'Pendampingan dicatat'));
+export const postPastoralCaresRequests = asyncHandler(async (req, res) =>
+  created(res, await service.requestCare(req.body, req.ip), 'Permintaan terkirim. Pastor akan menghubungi Anda'),
+);
+export const updatePastoralCaresById = asyncHandler(async (req, res) => ok(res, await service.updateCare(req.params.id, req.body, req.user!, req.ip)));

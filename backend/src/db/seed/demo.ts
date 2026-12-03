@@ -9,6 +9,7 @@ const USERS = [
   { username: 'gregorius.pht', name: 'Gregorius Bima', role: 'PHT', division: 'Pengurus Harian' },
   { username: 'maria.bendahara', name: 'Maria Christina', role: 'Bendahara', division: 'Pengurus Harian' },
   { username: 'yohanes.liturgi', name: 'Yohanes Krisna', role: 'Liturgi', division: 'Liturgi' },
+  { username: 'romo.pastor', name: 'Romo Antonius', role: 'Pastor', division: 'Pastoral' },
 ];
 
 const CATEGORIES = [

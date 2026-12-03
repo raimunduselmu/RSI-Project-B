@@ -1,8 +1,9 @@
 import { asyncHandler } from '../../lib/asyncHandler.js';
-import { AppError } from '../../lib/AppError.js';
 import { created, ok } from '../../lib/response.js';
 import type { ListOfficerQuery } from './organization.schema.js';
 import * as service from './organization.service.js';
+import * as handover from './handover.service.js';
+import type { ListHandoverQuery } from './handover.schema.js';
 
 /* Periode (FSD-2.25) */
 export const getPeriods = asyncHandler(async (_req, res) => ok(res, await service.listPeriods()));
@@ -30,11 +31,12 @@ export const getOfficersById = asyncHandler(async (req, res) => ok(res, await se
 export const postOfficers = asyncHandler(async (req, res) => created(res, await service.createOfficer(req.body, req.user!, req.ip), 'Pengurus ditetapkan'));
 export const updateOfficersById = asyncHandler(async (req, res) => ok(res, await service.updateOfficer(req.params.id, req.body, req.user!, req.ip)));
 
-/* Serah terima (FSD-2.26) — menyusul, lihat docs/BACKLOG.md */
-const handoverTodo = asyncHandler(async () => {
-  throw new AppError('ERR-SYS-02', 'Serah terima jabatan belum diimplementasikan (FSD-2.26)');
-});
-export const getHandovers = handoverTodo;
-export const postHandovers = handoverTodo;
-export const postHandoversByIdApprove = handoverTodo;
-export const postHandoversByIdReject = handoverTodo;
+/* Serah terima jabatan (FSD-2.26) */
+export const getHandovers = asyncHandler(async (req, res) => ok(res, await handover.list(req.query as unknown as ListHandoverQuery)));
+export const postHandovers = asyncHandler(async (req, res) => created(res, await handover.create(req.body, req.user!, req.ip), 'Serah terima diajukan, menunggu persetujuan PHT'));
+export const postHandoversByIdApprove = asyncHandler(async (req, res) =>
+  ok(res, await handover.decide(req.params.id, true, null, req.user!, req.ip), 'Serah terima disetujui'),
+);
+export const postHandoversByIdReject = asyncHandler(async (req, res) =>
+  ok(res, await handover.decide(req.params.id, false, req.body.reason, req.user!, req.ip), 'Serah terima ditolak'),
+);

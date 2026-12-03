@@ -25,6 +25,9 @@ interface UsageItem {
 }
 type Condition = 'BAIK' | 'RUSAK_RINGAN' | 'RUSAK_BERAT';
 
+/** Status di database tetap BERLANGSUNG; "Terjadwal" = waktu mulai belum tiba */
+const belumMulai = (u: UsageRow) => new Date(u.start_at).getTime() > Date.now();
+
 /** refreshKey: naikkan setelah laporan baru dikirim agar daftar ikut diperbarui */
 export default function UsageActive({ refreshKey = 0 }: { refreshKey?: number }) {
   const list = usePaged<UsageRow>(`/usage-reports${qs({ status: 'BERLANGSUNG', per_page: 50, r: refreshKey })}`);
@@ -70,11 +73,11 @@ export default function UsageActive({ refreshKey = 0 }: { refreshKey?: number })
   };
 
   return (
-    <Card title={`Pemakaian Berlangsung${list.meta ? ` (${list.meta.total})` : ''}`}>
+    <Card title={`Pemakaian Terjadwal & Berlangsung${list.meta ? ` (${list.meta.total})` : ''}`}>
       <div className="space-y-4">
         {notice && <Alert tone="success">{notice}</Alert>}
         {list.error && <Alert tone="error">{list.error.message}</Alert>}
-        {!list.loading && list.rows.length === 0 && <p className="text-sm text-ink/60">Tidak ada pemakaian yang sedang berlangsung.</p>}
+        {!list.loading && list.rows.length === 0 && <p className="text-sm text-ink/60">Tidak ada pemakaian yang terjadwal atau sedang berlangsung.</p>}
         {list.rows.length > 0 && (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
@@ -101,6 +104,9 @@ export default function UsageActive({ refreshKey = 0 }: { refreshKey?: number })
                     </td>
                     <td className="whitespace-nowrap p-2 font-mono text-[12px]">
                       {tanggalJam(u.start_at)} – {tanggalJam(u.planned_end_at)}
+                      <span className="ml-2 align-middle">
+                        {belumMulai(u) ? <Badge status="TERJADWAL" tone="blue" /> : !u.is_overdue && <Badge status="BERLANGSUNG" tone="green" />}
+                      </span>
                       {Boolean(u.is_overdue) && (
                         <span className="ml-2 align-middle">
                           <Badge status="TERLAMBAT" tone="red" />
@@ -108,9 +114,13 @@ export default function UsageActive({ refreshKey = 0 }: { refreshKey?: number })
                       )}
                     </td>
                     <td className="p-2 text-right">
-                      <Button size="sm" variant="secondary" onClick={() => pick(u)}>
-                        Selesai
-                      </Button>
+                      {belumMulai(u) ? (
+                        <span className="text-xs text-ink/55">Bisa diselesaikan setelah mulai</span>
+                      ) : (
+                        <Button size="sm" variant="secondary" onClick={() => pick(u)}>
+                          Selesai
+                        </Button>
+                      )}
                     </td>
                   </tr>
                 ))}

@@ -4,6 +4,7 @@ import { enforcePasswordChange } from '../../middleware/mustChangePassword.js';
 import { requireRole } from '../../middleware/requireRole.js';
 import { validate } from '../../middleware/validate.js';
 import * as c from './organization.controller.js';
+import { createHandoverSchema, handoverIdParam, listHandoverQuery, rejectHandoverSchema } from './handover.schema.js';
 import {
   archivePeriodSchema,
   copyStructureSchema,
@@ -44,8 +45,9 @@ organizationRoutes.get('/officers/:id', ...authed, uuid, c.getOfficersById); // 
 organizationRoutes.post('/officers', ...manage, validate(createOfficerSchema), c.postOfficers); // FSD-2.25
 organizationRoutes.patch('/officers/:id', ...manage, uuid, validate(updateOfficerSchema), c.updateOfficersById); // FSD-2.25
 
-// FSD-2.26 serah terima — menyusul (501)
-organizationRoutes.get('/handovers', ...authed, c.getHandovers);
-organizationRoutes.post('/handovers', ...authed, c.postHandovers);
-organizationRoutes.post('/handovers/:id/approve', ...manage, c.postHandoversByIdApprove);
-organizationRoutes.post('/handovers/:id/reject', ...manage, c.postHandoversByIdReject);
+// FSD-2.26 serah terima jabatan: semua pengurus bisa mengajukan, PHT memutuskan
+const hoId = validate(handoverIdParam, 'params');
+organizationRoutes.get('/handovers', ...authed, validate(listHandoverQuery, 'query'), c.getHandovers);
+organizationRoutes.post('/handovers', ...authed, validate(createHandoverSchema), c.postHandovers);
+organizationRoutes.post('/handovers/:id/approve', ...manage, hoId, c.postHandoversByIdApprove);
+organizationRoutes.post('/handovers/:id/reject', ...manage, hoId, validate(rejectHandoverSchema), c.postHandoversByIdReject);

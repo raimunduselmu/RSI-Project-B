@@ -14,3 +14,4 @@ export * from './member-records.js';
 export * from './sacraments.js';
 export * from './donations.js';
 export * from './communications.js';
+export * from './pastoral.js';
