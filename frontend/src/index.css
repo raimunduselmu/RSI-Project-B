@@ -9,8 +9,15 @@
 
 @layer base {
   :root { color-scheme: light; }
-  html { background: #FBF8F5; }
-  body { @apply font-sans text-ink antialiased; }
+  /* cadangan: latar ikut sepanjang dokumen bila lapisan fixed tidak dirender (mis. cetak / tangkapan layar halaman penuh) */
+  html {
+    min-height: 100%;
+    background-color: #FBF7F3;
+    background-image:
+      radial-gradient(ellipse 60% 40% at 100% 0%, rgba(255, 127, 42, 0.18), transparent 70%),
+      radial-gradient(ellipse 60% 40% at 0% 100%, rgba(255, 100, 16, 0.16), transparent 70%);
+  }
+  body { @apply font-sans text-ink antialiased; overflow-x: clip; }
   h1 { @apply font-display text-[2rem] font-normal leading-tight tracking-tight text-ink sm:text-[2.4rem]; }
   h2 { @apply text-base font-semibold text-ink; }
   ::selection { @apply bg-ember-200 text-ink; }
@@ -20,31 +27,41 @@
 }
 
 @layer components {
-  /* ---------- Latar belakang terang: krem hangat + cahaya oranye & biru lembut ---------- */
+  /* ---------- Latar belakang terang: krem hangat + cahaya oranye lembut ---------- */
   .app-bg {
     @apply pointer-events-none fixed inset-0 -z-10 overflow-hidden;
-    background-color: #FBF8F5;
+    /* 100lvh: tetap menutup layar saat bilah alamat HP mengecil ketika menggulir */
+    bottom: auto; height: 100vh; height: 100lvh;
+    background-color: #FBF7F3;
     background-image:
-      radial-gradient(ellipse 70% 50% at 50% 120%, rgba(255, 127, 42, 0.30), rgba(255, 79, 123, 0.10) 45%, transparent 72%),
-      radial-gradient(ellipse 60% 45% at 50% -12%, rgba(63, 151, 255, 0.18), transparent 70%);
+      radial-gradient(ellipse 55% 45% at 100% 0%, rgba(255, 127, 42, 0.26), transparent 70%),
+      radial-gradient(ellipse 60% 50% at 0% 100%, rgba(255, 100, 16, 0.24), transparent 70%),
+      radial-gradient(ellipse 70% 40% at 50% 115%, rgba(255, 160, 92, 0.30), transparent 72%),
+      radial-gradient(ellipse 45% 35% at 0% 0%, rgba(255, 196, 153, 0.35), transparent 70%);
   }
+  /* gumpalan cahaya oranye yang bergerak pelan */
   .app-bg::before {
     content: ''; position: absolute; inset: -20%;
     background:
-      radial-gradient(ellipse 30% 26% at 15% 90%, rgba(255, 127, 42, 0.22), transparent 70%),
-      radial-gradient(ellipse 26% 24% at 85% 88%, rgba(255, 79, 123, 0.14), transparent 70%),
-      radial-gradient(ellipse 24% 22% at 88% 18%, rgba(63, 151, 255, 0.14), transparent 70%),
-      radial-gradient(ellipse 22% 20% at 10% 25%, rgba(255, 196, 153, 0.30), transparent 70%);
+      radial-gradient(ellipse 26% 24% at 82% 22%, rgba(255, 127, 42, 0.30), transparent 70%),
+      radial-gradient(ellipse 30% 26% at 12% 78%, rgba(255, 100, 16, 0.22), transparent 70%),
+      radial-gradient(ellipse 24% 22% at 55% 92%, rgba(255, 79, 123, 0.10), transparent 70%),
+      radial-gradient(ellipse 22% 20% at 18% 18%, rgba(255, 176, 120, 0.32), transparent 70%);
     animation: aurora 18s ease-in-out infinite;
   }
+  /* grid garis oranye tipis di tepi layar, tengah tetap bersih untuk konten */
   .app-bg::after {
     content: ''; position: absolute; inset: 0;
-    background-image: radial-gradient(rgba(20, 26, 58, 0.07) 1px, transparent 1px);
-    background-size: 22px 22px;
-    -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 0%, #000 10%, transparent 75%);
-    mask-image: radial-gradient(ellipse 70% 60% at 50% 0%, #000 10%, transparent 75%);
+    background-image:
+      linear-gradient(rgba(232, 77, 0, 0.07) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(232, 77, 0, 0.07) 1px, transparent 1px);
+    background-size: 48px 48px;
+    -webkit-mask-image: radial-gradient(ellipse 75% 70% at 50% 45%, transparent 35%, #000 85%);
+    mask-image: radial-gradient(ellipse 75% 70% at 50% 45%, transparent 35%, #000 85%);
+    animation: grid-pan-sm 40s linear infinite;
   }
-  .app-bg-soft::before { opacity: 0.8; }
+  .app-bg-soft::before { opacity: 0.85; }
+  .app-bg-soft::after { opacity: 0.8; }
 
   .hero-glow {
     @apply pointer-events-none absolute left-1/2 top-[18%] -z-10 h-[820px] w-[1200px] -translate-x-1/2;
@@ -56,7 +73,7 @@
   .glass { @apply rounded-2xl border border-slate-900/[0.06] bg-white/85 shadow-glass backdrop-blur-xl; }
   .glass-strong { @apply rounded-2xl border border-slate-900/[0.08] bg-white/95 shadow-glass backdrop-blur-2xl; }
   .panel-dark {
-    @apply relative overflow-hidden rounded-2xl border border-ember-200 bg-gradient-to-br from-ember-50 via-white to-brand-50 text-ink shadow-glass;
+    @apply relative overflow-hidden rounded-2xl border border-ember-200 bg-gradient-to-br from-ember-50 via-white to-ember-100/60 text-ink shadow-glass;
   }
 
   .eyebrow { @apply inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.14em] text-ink/55; }
@@ -146,9 +163,44 @@
 .reveal.is-visible { opacity: 1; transform: none; }
 .reveal.is-visible:hover { transform: translateY(-4px); }
 
+/* ---------- Beranda: latar animasi oranye ---------- */
+.home-bg { pointer-events: none; position: fixed; inset: 0; bottom: auto; height: 100vh; height: 100lvh; z-index: -10; overflow: hidden; }
+.home-blob { position: absolute; border-radius: 9999px; filter: blur(70px); will-change: transform; }
+.home-blob-1 { width: 520px; height: 520px; left: -120px; top: 8%; background: rgba(255, 127, 42, 0.38); animation: drift-a 24s ease-in-out infinite alternate; }
+.home-blob-2 { width: 460px; height: 460px; right: -100px; top: 28%; background: rgba(255, 100, 16, 0.26); animation: drift-b 28s ease-in-out infinite alternate; }
+.home-blob-3 { width: 380px; height: 380px; left: 38%; bottom: -140px; background: rgba(255, 196, 153, 0.55); animation: drift-a 32s ease-in-out infinite alternate-reverse; }
+.home-lines {
+  position: absolute; inset: 0;
+  background-image: linear-gradient(rgba(232, 77, 0, 0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(232, 77, 0, 0.06) 1px, transparent 1px);
+  background-size: 56px 56px;
+  -webkit-mask-image: radial-gradient(ellipse 60% 55% at 50% 25%, #000 20%, transparent 75%);
+  mask-image: radial-gradient(ellipse 60% 55% at 50% 25%, #000 20%, transparent 75%);
+  animation: grid-pan 30s linear infinite;
+}
+.orbit-spin { animation: spin 36s linear infinite; }
+.hero-photo { animation: hero-zoom 24s ease-in-out infinite alternate; transform-origin: 70% 60%; }
+@keyframes hero-zoom { from { transform: scale(1); } to { transform: scale(1.08); } }
+.orbit-spin-rev { animation: spin 52s linear infinite reverse; }
+@keyframes drift-a { 0% { transform: translate(0, 0) scale(1); } 50% { transform: translate(8vw, -5vh) scale(1.12); } 100% { transform: translate(-3vw, 6vh) scale(0.94); } }
+@keyframes drift-b { 0% { transform: translate(0, 0) scale(1); } 50% { transform: translate(-7vw, 6vh) scale(1.1); } 100% { transform: translate(4vw, -4vh) scale(0.96); } }
+@keyframes grid-pan-sm { from { background-position: 0 0, 0 0; } to { background-position: 48px 48px, 48px 48px; } }
+@keyframes grid-pan { from { background-position: 0 0, 0 0; } to { background-position: 56px 56px, 56px 56px; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---------- Kalender: hover tanggal + ringkasan hari ---------- */
+.cal-day { position: relative; transition: background-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.cal-day:hover, .cal-day:focus-within { z-index: 20; background-color: #fff; transform: translateY(-3px); box-shadow: inset 0 0 0 1.5px rgba(255, 100, 16, 0.55), 0 14px 28px -14px rgba(232, 77, 0, 0.45); }
+.cal-num { transition: transform 0.3s cubic-bezier(0.2, 0.7, 0.2, 1), background-color 0.25s ease, color 0.25s ease; }
+.cal-day:hover .cal-num { transform: scale(1.18); }
+.cal-pop { pointer-events: none; opacity: 0; transform: translateY(6px) scale(0.97); transition: opacity 0.2s ease, transform 0.25s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.cal-day:hover .cal-pop, .cal-day:focus-within .cal-pop { opacity: 1; transform: none; }
+
 @media (prefers-reduced-motion: reduce) {
   .anim-fade-up, .anim-float, .anim-ping-slow, .anim-glow, .anim-menu-in, .anim-drop-in, .text-flux, .app-bg::before, .app-bg::after { animation: none; }
   .nav-item, .nav-item::before, .nav-link::after { transition: none; }
   .nav-item:hover { transform: none; }
   .reveal { opacity: 1; transform: none; transition: none; }
+  .home-blob, .home-lines, .orbit-spin, .orbit-spin-rev, .hero-photo { animation: none; }
+  .cal-day, .cal-num, .cal-pop { transition: none; }
+  .cal-day:hover { transform: none; }
 }

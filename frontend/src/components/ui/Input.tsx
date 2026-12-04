@@ -88,13 +88,13 @@ export function Toggle({ checked, onChange, label }: { checked: boolean; onChang
 /** Pilihan berbentuk pil (radio). */
 export function Segmented<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: { value: T; label: string }[] }) {
   return (
-    <div className="inline-flex rounded-full border border-slate-900/[0.08] bg-white p-1">
+    <div className="inline-flex rounded-full border border-ember-200 bg-white p-1">
       {options.map((o) => (
         <button
           key={o.value}
           type="button"
           onClick={() => onChange(o.value)}
-          className={cn('rounded-full px-4 py-1.5 text-sm transition', value === o.value ? 'bg-white text-night-900' : 'text-ink/65 hover:text-ink')}
+          className={cn('rounded-full px-4 py-1.5 text-sm transition', value === o.value ? 'bg-ember-500 font-medium text-white shadow-soft' : 'text-ink/65 hover:bg-ember-50 hover:text-ember-700')}
         >
           {o.label}
         </button>

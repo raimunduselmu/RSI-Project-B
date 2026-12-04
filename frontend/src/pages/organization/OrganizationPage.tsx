@@ -68,10 +68,10 @@ const ROLES = ['Sarpras', 'PHT', 'Liturgi', 'Bendahara'];
 const today = () => new Date().toLocaleDateString('en-CA');
 
 const inputClass =
-  'w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100';
+  'w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-800 outline-none focus:border-ember-500 focus:ring-2 focus:ring-ember-100';
 
 const buttonClass =
-  'rounded-lg bg-blue-700 px-4 py-2 text-sm font-medium text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50';
+  'rounded-lg bg-ember-500 px-4 py-2 text-sm font-medium text-white hover:bg-ember-600 disabled:cursor-not-allowed disabled:opacity-50';
 
 const secondaryButtonClass =
   'rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-50';
@@ -466,7 +466,7 @@ export default function OrganizationPage() {
     <div className="space-y-6 pb-8">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-blue-700">
+          <p className="text-xs font-semibold uppercase tracking-wider text-ember-700">
             SCR-23 · Kepengurusan
           </p>
           <h1 className="mt-1 text-2xl font-bold text-stone-900">

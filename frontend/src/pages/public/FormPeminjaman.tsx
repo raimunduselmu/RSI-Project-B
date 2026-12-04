@@ -117,7 +117,7 @@ export default function FormPeminjaman() {
                 items={[
                   { label: type === 'RUANGAN' ? 'Ruangan' : 'Aset', value: place },
                   { label: 'Waktu', value: `${tanggalJam(start)} – ${tanggalJam(end)}` },
-                  { label: 'Penanggung Jawab', value: p.borrower_name || '—' },
+                  { label: 'Nama', value: p.borrower_name || '—' },
                   { label: 'Telepon', value: p.borrower_phone || '—' },
                 ]}
               />
@@ -229,7 +229,7 @@ export default function FormPeminjaman() {
         )}
 
         <FormSection title="Penanggung Jawab" />
-        <Input no={5} label="Nama Penanggung Jawab" required minLength={3} maxLength={150} value={p.borrower_name} onChange={setField('borrower_name')} error={err('borrower_name')} />
+        <Input no={5} label="Nama" required minLength={3} maxLength={150} value={p.borrower_name} onChange={setField('borrower_name')} error={err('borrower_name')} />
         <div className="grid gap-4 sm:grid-cols-2">
           <Input no={6} label="Telepon" required inputMode="tel" placeholder="08xxxxxxxxxx" value={p.borrower_phone} onChange={setField('borrower_phone')} error={err('borrower_phone')} />
           <Input no={7} label="Email" type="email" required value={p.borrower_email} onChange={setField('borrower_email')} error={err('borrower_email')} />

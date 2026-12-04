@@ -6,15 +6,16 @@ type Variant = 'primary' | 'brand' | 'secondary' | 'success' | 'danger' | 'ghost
 type Size = 'sm' | 'md' | 'lg';
 
 const styles: Record<Variant, string> = {
-  // pil putih seperti "Get Started Free"
-  primary: 'bg-white text-night-900 hover:bg-ember-50 shadow-[0_8px_30px_-10px_rgba(255,255,255,0.6)]',
-  // oranye menyala (aksi utama di form)
-  brand: 'bg-gradient-to-br from-ember-300 via-ember-500 to-rose-500 text-white shadow-ember hover:brightness-110 hover:-translate-y-px',
-  // pil kaca bergaris
-  secondary: 'border border-slate-900/[0.08] bg-white text-ink hover:bg-ember-50 hover:border-slate-900/[0.14] backdrop-blur',
-  success: 'bg-emerald-400/90 text-night-950 hover:bg-emerald-300',
-  danger: 'bg-rose-500/90 text-ink hover:bg-rose-400 shadow-[0_8px_24px_-8px_rgba(244,63,94,0.7)]',
-  ghost: 'text-ink/70 hover:bg-ember-50 hover:text-ink',
+  // aksi utama: oranye solid agar mudah terlihat
+  primary: 'bg-ember-500 text-white shadow-[0_8px_22px_-10px_rgba(232,77,0,0.75)] hover:bg-ember-600 hover:-translate-y-px',
+  // oranye bergradasi (aksi utama di form)
+  brand: 'bg-gradient-to-br from-ember-400 to-ember-600 text-white shadow-ember hover:brightness-110 hover:-translate-y-px',
+  // tombol kedua: putih bergaris oranye
+  secondary: 'border border-ember-300 bg-white text-ember-700 hover:border-ember-500 hover:bg-ember-50',
+  success: 'bg-emerald-500 text-white hover:bg-emerald-600',
+  danger: 'bg-rose-500 text-white hover:bg-rose-600 shadow-[0_8px_24px_-8px_rgba(244,63,94,0.7)]',
+  // tombol teks: oranye dengan latar tipis saat hover
+  ghost: 'text-ember-700 hover:bg-ember-500/10 hover:text-ember-800',
 };
 
 const sizes: Record<Size, string> = {
