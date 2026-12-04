@@ -149,7 +149,7 @@ export async function createLog(id: string, input: CreateLogInput, user: AuthUse
 
 /**
  * Pengingat harian (dipanggil penjadwal 07:00 WIB): jadwal yang jatuh tempo tepat H-reminder_days_before
- * atau tepat hari ini → notifikasi + email ke Sarpras. Mengembalikan jumlah jadwal yang diingatkan.
+ * atau tepat hari ini → notifikasi + email ke Sarpras dan PHT. Mengembalikan jumlah jadwal yang diingatkan.
  */
 export async function remindDueMaintenance() {
   const rows = await query<{ schedule_id: string; task_name: string; asset_code: string; asset_name: string; next_due_date: unknown; days: number }>(
@@ -160,7 +160,7 @@ export async function remindDueMaintenance() {
     { today: todayWib() },
   );
   for (const r of rows) {
-    await notifyRoles(['Sarpras'], {
+    await notifyRoles(['Sarpras', 'PHT'], {
       type: 'MAINTENANCE_DUE',
       title: r.days === 0 ? `Pemeliharaan jatuh tempo hari ini: ${r.asset_code}` : `Pemeliharaan ${r.asset_code} dalam ${r.days} hari`,
       message: `${r.task_name} untuk ${r.asset_name} (${r.asset_code}) jatuh tempo ${ymd(r.next_due_date)}.`,
