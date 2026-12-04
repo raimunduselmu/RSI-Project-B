@@ -1,14 +1,12 @@
 
 // ============================================================
-// FSD-2.23: Kelola Data Umat
-// FSD-2.24: Kelola Riwayat Pelayanan & Sakramen/Katekese
-// SRS: FR-019, FR-020, FR-021, FR-053
-// BR: BR-56, BR-57, BR-58, BR-59, BR-60, BR-114
+// FSD-2.23: Controller Data Umat
+// SRS: FR-019, FR-021, FR-053
+// BR: BR-56, BR-57, BR-58, BR-114
 // TSD: Response Envelope 3.1
 // ============================================================
 
 import { asyncHandler } from '../../lib/asyncHandler.js';
-
 import {
   created,
   ok,
@@ -23,18 +21,11 @@ import type {
 
 import * as membersService from './members.service.js';
 
-import type {
-  ListMemberRecordsQuery,
-  CreateMemberRecordInput,
-} from './member-records.schema.js';
-
-import * as recordsService from './member-records.service.js';
-
-// ============================================================
-// FSD-2.23: DATA UMAT
-// ============================================================
-
+// ------------------------------------------------------------
 // GET /members
+// FSD-2.23: Daftar, pencarian, filter, pagination.
+// ------------------------------------------------------------
+
 export const list = asyncHandler(async (req, res) => {
   const filters = req.query as unknown as ListMembersQuery;
 
@@ -49,7 +40,12 @@ export const list = asyncHandler(async (req, res) => {
   );
 });
 
+// ------------------------------------------------------------
 // POST /members
+// FSD-2.23: Tambah umat.
+// BR-114: Consent wajib.
+// ------------------------------------------------------------
+
 export const create = asyncHandler(async (req, res) => {
   const member = await membersService.createMember(
     req.body,
@@ -64,7 +60,11 @@ export const create = asyncHandler(async (req, res) => {
   );
 });
 
+// ------------------------------------------------------------
 // GET /members/:id
+// FSD-2.23: Detail umat.
+// ------------------------------------------------------------
+
 export const getById = asyncHandler(async (req, res) => {
   const member = await membersService.getMemberById(
     req.params.id,
@@ -77,7 +77,11 @@ export const getById = asyncHandler(async (req, res) => {
   );
 });
 
+// ------------------------------------------------------------
 // PATCH /members/:id
+// FSD-2.23: Update profil dan consent.
+// ------------------------------------------------------------
+
 export const updateById = asyncHandler(async (req, res) => {
   const member = await membersService.updateMember(
     req.params.id,
@@ -93,7 +97,11 @@ export const updateById = asyncHandler(async (req, res) => {
   );
 });
 
+// ------------------------------------------------------------
 // PATCH /members/:id/status
+// FSD-2.23 AF-1: Perubahan status beserta alasan.
+// ------------------------------------------------------------
+
 export const updateStatus = asyncHandler(async (req, res) => {
   const result = await membersService.updateMemberStatus(
     req.params.id,
@@ -109,7 +117,13 @@ export const updateStatus = asyncHandler(async (req, res) => {
   );
 });
 
+// ------------------------------------------------------------
 // DELETE /members/:id
+// FSD FR-019 + BR-58.
+// Soft-delete, bukan penghapusan permanen.
+// Admin only sesuai TSD Endpoint Matrix.
+// ------------------------------------------------------------
+
 export const remove = asyncHandler(async (req, res) => {
   const result = await membersService.softDeleteMember(
     req.params.id,
@@ -121,39 +135,5 @@ export const remove = asyncHandler(async (req, res) => {
     res,
     result,
     'Data umat berhasil dinonaktifkan',
-  );
-});
-
-// ============================================================
-// FSD-2.24: RIWAYAT UMAT
-// ============================================================
-
-// GET /members/:id/records
-export const getByIdRecords = asyncHandler(async (req, res) => {
-  const records = await recordsService.listMemberRecords(
-    req.params.id,
-    req.query as unknown as ListMemberRecordsQuery,
-  );
-
-  return ok(
-    res,
-    records,
-    'Riwayat umat berhasil diperoleh',
-  );
-});
-
-// POST /members/:id/records
-export const postByIdRecords = asyncHandler(async (req, res) => {
-  const record = await recordsService.createMemberRecord(
-    req.params.id,
-    req.body as CreateMemberRecordInput,
-    req.user!,
-    req.ip,
-  );
-
-  return created(
-    res,
-    record,
-    'Riwayat umat berhasil ditambahkan',
   );
 });

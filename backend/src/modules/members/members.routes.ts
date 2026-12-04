@@ -1,18 +1,12 @@
 
 // ============================================================
-// FSD-2.23 dan FSD-2.24
-// Routes modul Keumatan.
-//
-// BR-56, BR-57, BR-58, BR-59, BR-60, BR-114
+// FSD-2.23: Routes Data Umat
+// BR-57: Admin, PHT, Pastor.
 // TSD Endpoint Matrix 3.2.
 // ============================================================
 
-import {
-  Router,
-  type RequestHandler,
-} from 'express';
+import { Router } from 'express';
 
-import { AppError } from '../../lib/AppError.js';
 import { requireAuth } from '../../middleware/auth.js';
 import { enforcePasswordChange } from '../../middleware/mustChangePassword.js';
 import { requireRole } from '../../middleware/requireRole.js';
@@ -46,9 +40,10 @@ const memberManagers = requireRole(
   'Pastor',
 );
 
-// ============================================================
-// FSD-2.23: DATA UMAT
-// ============================================================
+// ------------------------------------------------------------
+// GET /members
+// FSD-2.23 Main Flow Step 1.
+// ------------------------------------------------------------
 
 membersRoutes.get(
   '/',
@@ -58,6 +53,11 @@ membersRoutes.get(
   c.list,
 );
 
+// ------------------------------------------------------------
+// POST /members
+// FSD-2.23 Main Flow Step 2-4.
+// ------------------------------------------------------------
+
 membersRoutes.post(
   '/',
   ...authed,
@@ -66,6 +66,11 @@ membersRoutes.post(
   c.create,
 );
 
+// ------------------------------------------------------------
+// GET /members/:id
+// FSD-2.23: Detail umat.
+// ------------------------------------------------------------
+
 membersRoutes.get(
   '/:id',
   ...authed,
@@ -73,6 +78,11 @@ membersRoutes.get(
   validate(idParam, 'params'),
   c.getById,
 );
+
+// ------------------------------------------------------------
+// PATCH /members/:id
+// FSD-2.23: Ubah profil dan consent.
+// ------------------------------------------------------------
 
 membersRoutes.patch(
   '/:id',
