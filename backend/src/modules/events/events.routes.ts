@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { requireAuth } from '../../middleware/auth.js';
 import { enforcePasswordChange } from '../../middleware/mustChangePassword.js';
 import { requireRole } from '../../middleware/requireRole.js';
-import { publicFormLimiter } from '../../middleware/rateLimit.js';
+import { eventRegisterLimiter } from '../../middleware/rateLimit.js';
 import { validate } from '../../middleware/validate.js';
 import { documentUpload } from '../documents/documents.upload.js';
 import * as c from './events.controller.js';
@@ -33,7 +33,7 @@ eventsRoutes.post('/', ...manage, validate(createEventSchema), c.create); // FSD
 eventsRoutes.get('/:id', ...authed, id, c.getById); // FSD-2.29
 eventsRoutes.patch('/:id', ...manage, id, validate(updateEventSchema), c.updateById); // FSD-2.29
 
-eventsRoutes.post('/:id/registrations', publicFormLimiter, id, validate(registerSchema), c.postByIdRegistrations); // FSD-2.30 publik
+eventsRoutes.post('/:id/registrations', eventRegisterLimiter, id, validate(registerSchema), c.postByIdRegistrations); // FSD-2.30 publik
 eventsRoutes.get('/:id/registrations', ...manage, id, validate(listRegistrationQuery, 'query'), c.getByIdRegistrations); // FSD-2.30
 eventsRoutes.get('/:id/registrations/export', ...manage, id, c.getRegistrationsExport); // FSD-2.30
 eventsRoutes.patch('/:id/registrations/:regId', ...manage, validate(regParam, 'params'), validate(attendanceSchema), c.patchAttendance); // FSD-2.30 presensi

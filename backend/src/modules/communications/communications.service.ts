@@ -917,6 +917,13 @@ export async function publishDueAnnouncements(): Promise<number> {
 export async function listPublicAnnouncements(
   input: AnnouncementsQuery,
 ) {
+  // Tidak bergantung pada cron: pengumuman yang jamnya sudah lewat diterbitkan saat daftar dibuka
+  try {
+    await publishDueAnnouncements();
+  } catch {
+    /* kegagalan penerbitan tidak boleh menggagalkan tampilan daftar */
+  }
+
   const counts = await query<{ total: number }>(
     `
       SELECT COUNT_BIG(*) AS total

@@ -6,7 +6,7 @@ import { PanelSection, ProcessPage } from '@/components/templates';
 import { Alert, Badge, Button, InfoGrid, Select, Textarea } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
 import { useFetch } from '@/hooks/useFetch';
-import { usePaged, qs } from '@/hooks/usePaged';
+import { qs } from '@/hooks/usePaged';
 import { api, ApiError } from '@/lib/api';
 import { tanggalJam } from '@/lib/format';
 import { waktuWib } from '@/lib/liturgy';
@@ -43,10 +43,8 @@ export default function MassIntentions() {
   const [status, setStatus] = useState('');
   const { data, error, reload } = useFetch<Intent[]>(`/mass-intentions${qs({ status })}`);
   const { data: schedules } = useFetch<Schedule[]>('/mass-intentions/schedules');
-  const members = usePaged<{ member_id: string; full_name: string; nim_nip: string | null }>(isPastor ? '/members?per_page=100' : null);
   const [sel, setSel] = useState<Intent | null>(null);
   const [scheduleId, setScheduleId] = useState('');
-  const [memberId, setMemberId] = useState('');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [actError, setActError] = useState<string | null>(null);
@@ -57,7 +55,6 @@ export default function MassIntentions() {
   }, [rows, sel]);
   useEffect(() => {
     setScheduleId(sel?.schedule_id ?? '');
-    setMemberId(sel?.member_id ?? '');
     setNote('');
     setActError(null);
   }, [sel?.intention_id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -69,7 +66,6 @@ export default function MassIntentions() {
       const updated = await api.patch<Intent>(`/mass-intentions/${i.intention_id}`, {
         status: next,
         schedule_id: scheduleId || undefined,
-        member_id: memberId,
         decision_note: note,
       });
       setSel(updated);
@@ -145,15 +141,6 @@ export default function MassIntentions() {
                       {(schedules ?? []).map((s) => (
                         <option key={s.schedule_id} value={s.schedule_id}>
                           {waktuWib(s.start_at)} — {s.title}
-                        </option>
-                      ))}
-                    </Select>
-                    <Select label="Tautkan ke Data Umat (opsional)" value={memberId} onChange={(e) => setMemberId(e.target.value)}>
-                      <option value="">— Tidak ditautkan —</option>
-                      {members.rows.map((m) => (
-                        <option key={m.member_id} value={m.member_id}>
-                          {m.full_name}
-                          {m.nim_nip ? ` · ${m.nim_nip}` : ''}
                         </option>
                       ))}
                     </Select>

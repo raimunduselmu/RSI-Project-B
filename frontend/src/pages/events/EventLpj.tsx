@@ -55,7 +55,7 @@ export default function EventLpj() {
 
   const ev = data?.event;
   const ended = ev && (ev.status === 'SELESAI' || new Date(ev.end_at).getTime() < Date.now());
-  const editable = ended && ev?.status !== 'DIBATALKAN' && (!r || r.status === 'REVISI' || r.status === 'DIAJUKAN');
+  const editable = !hasRole('Admin') && ended && ev?.status !== 'DIBATALKAN' && (!r || r.status === 'REVISI' || r.status === 'DIAJUKAN');
   const own = r && user && r.submitted_by.toLowerCase() === user.id.toLowerCase();
   const canReview = r?.status === 'DIAJUKAN' && hasRole('PHT') && (!own || hasRole('Admin'));
 

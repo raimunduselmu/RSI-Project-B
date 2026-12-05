@@ -15,6 +15,14 @@ const CONDITIONS = ['BAIK', 'RUSAK_RINGAN', 'RUSAK_BERAT'];
 
 const jam = (d: string) => new Intl.DateTimeFormat('id-ID', { timeStyle: 'short' }).format(new Date(d));
 const jadwal = (l: { start_at: string; end_at: string }) => `${tanggalJam(l.start_at)}–${jam(l.end_at)}`;
+/** Label status di layar: ruangan DIAMBIL = kunci sudah diserahkan; DIAMBIL lewat jam selesai = terlambat dikembalikan. */
+function statusView(l: Pick<LoanRow, 'status' | 'request_type' | 'end_at'>): { label?: string; tone?: 'red' | 'blue' } {
+  if (l.status === 'DIAMBIL' && new Date(l.end_at).getTime() < Date.now()) return { label: 'TERLAMBAT', tone: 'red' };
+  if (l.status === 'DIAMBIL' && l.request_type === 'RUANGAN') return { label: 'KUNCI DISERAHKAN', tone: 'blue' };
+  return {};
+}
+const StatusBadge = ({ l }: { l: Pick<LoanRow, 'status' | 'request_type' | 'end_at'> }) => <Badge status={l.status} {...statusView(l)} />;
+
 const tempat = (l: LoanRow) => (l.room_name ? `${l.room_name}${l.use_facilities ? ' + fasilitas' : ''}` : l.asset_names ?? '—');
 
 export default function LoanList() {
@@ -53,13 +61,14 @@ export default function LoanList() {
       rowKey={(l) => l.loan_code}
       selected={sel}
       onSelect={setSel}
+      rowClassName={(l) => (canProcess && l.status === 'MENUNGGU' ? 'bg-slate-900/[0.06]' : undefined)}
       emptyPanel={loading ? 'Memuat…' : error ? error.message : 'Belum ada pengajuan.'}
       columns={[
         { header: 'Kode', cell: (l) => <span className="whitespace-nowrap font-mono text-[13px] text-brand-700">{l.loan_code}</span> },
         { header: 'Pemohon', cell: (l) => l.borrower_name },
         { header: 'Ruangan/Aset', cell: (l) => tempat(l) },
         { header: 'Jadwal', cell: (l) => <span className="whitespace-nowrap font-mono text-[12.5px]">{jadwal(l)}</span> },
-        { header: 'Status', cell: (l) => <Badge status={l.status} /> },
+        { header: 'Status', cell: (l) => <StatusBadge l={l} /> },
       ]}
       panel={(l) => (
         <LoanPanel
@@ -114,7 +123,7 @@ function LoanPanel({ code, canProcess, onChanged }: { code: string; canProcess: 
               {d.borrower_org && ` · ${d.borrower_org}`}
             </p>
           </div>
-          <Badge status={d.status} />
+          <StatusBadge l={d} />
         </div>
       </PanelSection>
 
@@ -163,8 +172,13 @@ function LoanPanel({ code, canProcess, onChanged }: { code: string; canProcess: 
       )}
 
       {canProcess && (d.status === 'DISETUJUI' || d.status === 'DIAMBIL') && (
-        <PanelSection title={d.status === 'DISETUJUI' ? 'Catat Pengambilan' : 'Catat Pengembalian'}>
+        <PanelSection title={d.request_type === 'RUANGAN' ? (d.status === 'DISETUJUI' ? 'Serah Kunci' : 'Kunci Kembali') : d.status === 'DISETUJUI' ? 'Catat Pengambilan' : 'Catat Pengembalian'}>
           <div className="space-y-4">
+            {d.items.length > 1 && (
+              <Button variant="secondary" onClick={() => setCond(Object.fromEntries(d.items.map((i) => [i.asset_id, 'BAIK'])))}>
+                Tandai semua BAIK
+              </Button>
+            )}
             {d.items.map((i) => (
               <Select
                 key={i.asset_id}
@@ -180,19 +194,19 @@ function LoanPanel({ code, canProcess, onChanged }: { code: string; canProcess: 
               <Button
                 variant="brand"
                 loading={busy}
-                onClick={() => act('pickup', { items: d.items.map((i) => ({ asset_id: i.asset_id, condition_out: condOf(i.asset_id) })), note }, 'Pengambilan dicatat.')}
+                onClick={() => act('pickup', { items: d.items.map((i) => ({ asset_id: i.asset_id, condition_out: condOf(i.asset_id) })), note }, d.request_type === 'RUANGAN' ? 'Kunci diserahkan.' : 'Pengambilan dicatat.')}
               >
-                Catat Pengambilan
+                {d.request_type === 'RUANGAN' ? 'Kunci Diserahkan' : 'Catat Pengambilan'}
               </Button>
             ) : (
               <Button
                 variant="brand"
                 loading={busy}
                 onClick={() =>
-                  act('return', { conditions: d.items.map((i) => ({ asset_id: i.asset_id, condition: condOf(i.asset_id) })), return_note: note }, 'Pengembalian dicatat.')
+                  act('return', { conditions: d.items.map((i) => ({ asset_id: i.asset_id, condition: condOf(i.asset_id) })), return_note: note }, d.request_type === 'RUANGAN' ? 'Kunci dikembalikan.' : 'Pengembalian dicatat.')
                 }
               >
-                Catat Pengembalian
+                {d.request_type === 'RUANGAN' ? 'Kunci Dikembalikan' : 'Catat Pengembalian'}
               </Button>
             )}
           </div>

@@ -300,6 +300,8 @@ export async function getReport(eventId: string) {
 }
 
 export async function submitReport(eventId: string, input: ReportInput, file: { buffer: Buffer; originalname: string } | undefined, user: AuthUser, ip?: string) {
+  // Admin mengelola sistem, bukan panitia: LPJ diajukan oleh PHT/panitia, bukan Admin
+  if (user.roles.includes('Admin')) throw new AppError('ERR-AUTH-03', 'Admin tidak dapat mengajukan LPJ');
   const ev = await getEventRow(eventId);
   if (ev.status !== 'SELESAI' && new Date(ev.end_at).getTime() > Date.now()) {
     throw new AppError('ERR-VAL-01', 'LPJ diajukan setelah kegiatan selesai');
