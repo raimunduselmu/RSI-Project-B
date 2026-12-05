@@ -317,6 +317,11 @@ export async function updateDivision(id: number, input: UpdateDivisionInput, use
 export async function createPosition(divisionId: number, input: CreatePositionInput, user: AuthUser, ip?: string) {
   const d = await getDivisionRow(divisionId);
   assertNotArchived(d);
+  // Satu divisi hanya punya satu jabatan pimpinan (Kepala Divisi / Ketua)
+  if (input.is_leader) {
+    const leader = await query(`SELECT 1 AS x FROM positions WHERE division_id = @d AND is_leader = 1`, { d: divisionId });
+    if (leader.length) throw new AppError('ERR-DATA-02', 'Divisi ini sudah memiliki jabatan pimpinan');
+  }
   try {
     const rows = await withTransaction(user, ip, async (tx) =>
       query<{ position_id: number }>(
@@ -373,8 +378,8 @@ export async function getOfficer(id: string) {
 
 export async function createOfficer(input: CreateOfficerInput, user: AuthUser, ip?: string) {
   const officerId = await withTransaction(user, ip, async (tx) => {
-    const pos = await query<{ period_id: number; status: string; start_date: unknown; end_date: unknown; division_id: number }>(
-      `SELECT p.period_id, p.status, p.start_date, p.end_date, dv.division_id
+    const pos = await query<{ period_id: number; status: string; start_date: unknown; end_date: unknown; division_id: number; is_leader: boolean }>(
+      `SELECT p.period_id, p.status, p.start_date, p.end_date, dv.division_id, ps.is_leader
        FROM positions ps JOIN divisions dv ON dv.division_id = ps.division_id JOIN periods p ON p.period_id = dv.period_id
        WHERE ps.position_id = @id`,
       { id: input.position_id },
@@ -387,6 +392,16 @@ export async function createOfficer(input: CreateOfficerInput, user: AuthUser, i
       `SELECT member_id, user_id FROM members WHERE member_id = @id AND is_deleted = 0`, { id: input.member_id }, tx,
     );
     if (!mem[0]) throw new AppError('ERR-DATA-01', 'Data umat tidak ditemukan');
+
+    // Jabatan pimpinan (Kepala Divisi/Ketua) hanya boleh diisi satu orang aktif
+    if (pos[0].is_leader) {
+      const held = await query(
+        `SELECT 1 AS x FROM officers WHERE position_id = @p AND (end_date IS NULL OR end_date >= @today)`,
+        { p: input.position_id, today: todayWib() },
+        tx,
+      );
+      if (held.length) throw new AppError('ERR-DATA-02', 'Jabatan pimpinan sudah terisi. Akhiri jabatan pengurus yang lama terlebih dahulu');
+    }
 
     // BR-63: satu umat satu jabatan pada satu divisi dalam satu periode
     const dup = await query(
