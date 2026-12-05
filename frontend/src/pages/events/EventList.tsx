@@ -12,10 +12,9 @@ import { api, ApiError } from '@/lib/api';
 import { EVENT_TYPES, fromLocal, rentang, toLocal, typeLabel, type CommitteeMember, type EventDetail, type EventRow } from '@/lib/events';
 import { rupiah } from '@/lib/format';
 
-const COMMITTEE_ROLES = ['Ketua', 'Wakil Ketua', 'Sekretaris', 'Bendahara', 'Koordinator Seksi', 'Anggota'];
+const CORE_ROLES = ['Ketua', 'Wakil Ketua', 'Sekretaris', 'Bendahara']; // masing-masing hanya satu orang per kegiatan
+const COORD = 'Koordinator Seksi'; // satu per seksi
 const COMMITTEE_SECTIONS = ['Acara', 'Konsumsi', 'Perlengkapan', 'Dokumentasi', 'Publikasi & Humas', 'Liturgi & Musik', 'Keamanan', 'Dana Usaha'];
-// data lama yang nilainya di luar daftar tetap tampil agar tidak hilang saat disunting
-const withCurrent = (list: string[], cur?: string | null) => (cur && !list.includes(cur) ? [...list, cur] : list);
 
 const EMPTY = {
   event_name: '',
@@ -44,6 +43,15 @@ export default function EventList() {
   const [editing, setEditing] = useState<EventDetail | 'new' | null>(null);
   const [f, setF] = useState<Form>(EMPTY);
   const [committee, setCommittee] = useState<CommitteeMember[]>([]);
+  // ubah baris panitia pada indeks idx; bila belum ada (idx < 0) dibuat dari `base`
+  const setSlot = (idx: number, base: Partial<CommitteeMember>, patch: Partial<CommitteeMember>) =>
+    setCommittee((xs) =>
+      idx >= 0
+        ? xs.map((x, k) => (k === idx ? { ...x, ...patch } : x))
+        : [...xs, { member_name: '', committee_role: 'Anggota', section: null, phone: null, ...base, ...patch }],
+    );
+  const sectionsInUse = Array.from(new Set(committee.filter((x) => x.section && !CORE_ROLES.includes(x.committee_role)).map((x) => x.section as string)));
+  const generalIdx = committee.map((x, i) => (!x.section && !CORE_ROLES.includes(x.committee_role) ? i : -1)).filter((i) => i >= 0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -53,7 +61,7 @@ export default function EventList() {
   const openNew = () => {
     setEditing('new');
     setF(EMPTY);
-    setCommittee([{ member_name: '', committee_role: 'Ketua', section: null, phone: null }]);
+    setCommittee([]);
     setError(null);
     setNotice(null);
   };
@@ -184,24 +192,77 @@ export default function EventList() {
 
               <div className="space-y-2">
                 <p className="field-label">Panitia</p>
-                <div className="space-y-2 rounded-xl border border-slate-900/[0.08] bg-white p-3">
-                  {committee.map((m, i) => (
-                    <div key={i} className="grid gap-2 sm:grid-cols-[2fr_1fr_1fr_1fr_auto]">
-                      <input className="field py-1" placeholder="Nama" value={m.member_name} onChange={(e) => setCommittee((xs) => xs.map((x, k) => (k === i ? { ...x, member_name: e.target.value } : x)))} />
-                      <select className="field py-1" aria-label="Jabatan" value={m.committee_role} onChange={(e) => setCommittee((xs) => xs.map((x, k) => (k === i ? { ...x, committee_role: e.target.value } : x)))}>
-                        {withCurrent(COMMITTEE_ROLES, m.committee_role).map((o) => <option key={o} value={o}>{o}</option>)}
-                      </select>
-                      <select className="field py-1" aria-label="Seksi" value={m.section ?? ''} onChange={(e) => setCommittee((xs) => xs.map((x, k) => (k === i ? { ...x, section: e.target.value || null } : x)))}>
-                        <option value="">Seksi (tanpa)</option>
-                        {withCurrent(COMMITTEE_SECTIONS, m.section).map((o) => <option key={o} value={o}>{o}</option>)}
-                      </select>
-                      <input className="field py-1" placeholder="Telepon" value={m.phone ?? ''} onChange={(e) => setCommittee((xs) => xs.map((x, k) => (k === i ? { ...x, phone: e.target.value } : x)))} />
-                      <button type="button" className="text-xs text-rose-600 hover:underline" onClick={() => setCommittee((xs) => xs.filter((_, k) => k !== i))}>Hapus</button>
+                <div className="space-y-4 rounded-xl border border-slate-900/[0.08] bg-white p-3">
+                  {/* Pengurus inti: satu slot per jabatan, jadi tidak mungkin dobel */}
+                  <div className="space-y-2">
+                    <p className="text-sm font-semibold text-ink">Pengurus Inti</p>
+                    {CORE_ROLES.map((role) => {
+                      const idx = committee.findIndex((x) => x.committee_role === role);
+                      const m = idx >= 0 ? committee[idx] : null;
+                      return (
+                        <div key={role} className="grid items-center gap-2 sm:grid-cols-[9rem_2fr_1fr]">
+                          <span className="text-sm text-ink/70">{role}</span>
+                          <input className="field py-1" placeholder="Nama" value={m?.member_name ?? ''} onChange={(e) => setSlot(idx, { committee_role: role, section: null }, { member_name: e.target.value })} />
+                          <input className="field py-1" placeholder="Telepon" value={m?.phone ?? ''} onChange={(e) => setSlot(idx, { committee_role: role, section: null }, { phone: e.target.value })} />
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Per seksi: satu koordinator + anggota */}
+                  {sectionsInUse.map((sec) => {
+                    const coordIdx = committee.findIndex((x) => x.section === sec && x.committee_role === COORD);
+                    const coord = coordIdx >= 0 ? committee[coordIdx] : null;
+                    const memberIdx = committee.map((x, i) => (x.section === sec && !CORE_ROLES.includes(x.committee_role) && i !== coordIdx ? i : -1)).filter((i) => i >= 0);
+                    return (
+                      <div key={sec} className="space-y-2 rounded-lg bg-stone-50 p-3">
+                        <div className="flex items-center justify-between">
+                          <p className="text-sm font-semibold text-ink">Seksi {sec}</p>
+                          <button type="button" className="text-xs text-rose-600 hover:underline" onClick={() => setCommittee((xs) => xs.filter((x) => x.section !== sec || CORE_ROLES.includes(x.committee_role)))}>Hapus seksi</button>
+                        </div>
+                        <div className="grid items-center gap-2 sm:grid-cols-[9rem_2fr_1fr]">
+                          <span className="text-sm text-ink/70">Koordinator</span>
+                          <input className="field py-1" placeholder="Nama" value={coord?.member_name ?? ''} onChange={(e) => setSlot(coordIdx, { committee_role: COORD, section: sec }, { member_name: e.target.value })} />
+                          <input className="field py-1" placeholder="Telepon" value={coord?.phone ?? ''} onChange={(e) => setSlot(coordIdx, { committee_role: COORD, section: sec }, { phone: e.target.value })} />
+                        </div>
+                        {memberIdx.map((i) => (
+                          <div key={i} className="grid items-center gap-2 sm:grid-cols-[9rem_2fr_1fr_auto]">
+                            <span className="text-sm text-ink/70">Anggota</span>
+                            <input className="field py-1" placeholder="Nama" value={committee[i].member_name} onChange={(e) => setSlot(i, {}, { member_name: e.target.value })} />
+                            <input className="field py-1" placeholder="Telepon" value={committee[i].phone ?? ''} onChange={(e) => setSlot(i, {}, { phone: e.target.value })} />
+                            <button type="button" className="text-xs text-rose-600 hover:underline" onClick={() => setCommittee((xs) => xs.filter((_, k) => k !== i))}>Hapus</button>
+                          </div>
+                        ))}
+                        <Button size="sm" variant="secondary" icon="plus" onClick={() => setCommittee((xs) => [...xs, { member_name: '', committee_role: 'Anggota', section: sec, phone: null }])}>
+                          Tambah Anggota {sec}
+                        </Button>
+                      </div>
+                    );
+                  })}
+
+                  {/* Anggota umum (tanpa seksi) */}
+                  {generalIdx.length > 0 && (
+                    <div className="space-y-2">
+                      <p className="text-sm font-semibold text-ink">Anggota Umum</p>
+                      {generalIdx.map((i) => (
+                        <div key={i} className="grid items-center gap-2 sm:grid-cols-[2fr_1fr_auto]">
+                          <input className="field py-1" placeholder="Nama" value={committee[i].member_name} onChange={(e) => setSlot(i, {}, { member_name: e.target.value })} />
+                          <input className="field py-1" placeholder="Telepon" value={committee[i].phone ?? ''} onChange={(e) => setSlot(i, {}, { phone: e.target.value })} />
+                          <button type="button" className="text-xs text-rose-600 hover:underline" onClick={() => setCommittee((xs) => xs.filter((_, k) => k !== i))}>Hapus</button>
+                        </div>
+                      ))}
                     </div>
-                  ))}
-                  <Button size="sm" variant="secondary" icon="plus" onClick={() => setCommittee((xs) => [...xs, { member_name: '', committee_role: 'Anggota', section: null, phone: null }])}>
-                    Tambah Panitia
-                  </Button>
+                  )}
+
+                  <div className="flex flex-wrap gap-2">
+                    <select className="field w-auto py-1" aria-label="Tambah seksi" value="" onChange={(e) => { const sec = e.target.value; if (sec) setCommittee((xs) => [...xs, { member_name: '', committee_role: COORD, section: sec, phone: null }]); }}>
+                      <option value="">+ Tambah seksi…</option>
+                      {COMMITTEE_SECTIONS.filter((x) => !sectionsInUse.includes(x)).map((x) => <option key={x} value={x}>{x}</option>)}
+                    </select>
+                    <Button size="sm" variant="secondary" icon="plus" onClick={() => setCommittee((xs) => [...xs, { member_name: '', committee_role: 'Anggota', section: null, phone: null }])}>
+                      Tambah Anggota Umum
+                    </Button>
+                  </div>
                 </div>
                 {fe && Object.keys(fe).some((k) => k.startsWith('committee')) && <p className="text-xs text-rose-600">Periksa lagi isian panitia (nama minimal 2 huruf, telepon valid).</p>}
               </div>

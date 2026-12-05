@@ -72,7 +72,28 @@ export async function get(id: string) {
   return { ...shape(e), committee };
 }
 
+const CORE_COMMITTEE_ROLES = ['Ketua', 'Wakil Ketua', 'Sekretaris', 'Bendahara'];
+
+/** Tiap jabatan inti hanya satu orang; tiap seksi hanya satu Koordinator Seksi */
+function assertCommitteeUnique(members: CreateEventInput['committee']) {
+  const seen = new Set<string>();
+  for (const m of members) {
+    let key: string | null = null;
+    if (CORE_COMMITTEE_ROLES.includes(m.committee_role)) key = `core:${m.committee_role}`;
+    else if (m.committee_role === 'Koordinator Seksi') key = `coord:${(m.section ?? '').toLowerCase()}`;
+    if (!key) continue;
+    if (seen.has(key)) {
+      const msg = key.startsWith('core:')
+        ? `Jabatan ${m.committee_role} hanya boleh satu orang`
+        : `Seksi ${m.section ?? '(tanpa nama)'} hanya boleh memiliki satu Koordinator`;
+      throw new AppError('ERR-VAL-01', msg, { committee: [msg] });
+    }
+    seen.add(key);
+  }
+}
+
 async function replaceCommittee(eventId: string, members: CreateEventInput['committee'], tx: Tx) {
+  assertCommitteeUnique(members);
   await query(`DELETE FROM event_committee_members WHERE event_id = @id`, { id: eventId }, tx);
   for (const m of members) {
     await query(
