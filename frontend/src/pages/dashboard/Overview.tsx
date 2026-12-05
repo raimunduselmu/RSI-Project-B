@@ -133,7 +133,7 @@ export default function Overview() {
 
       {!loading && error && (
         <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-          <p className="font-semibold">Gagal memuat dashboard</p>
+          <p className="font-bold">Gagal memuat dashboard</p>
           <p className="mt-1">{error}</p>
           <Button
             className="mt-3"
