@@ -9,6 +9,7 @@
 // ============================================================
 
 import { AppError } from '../../lib/AppError.js';
+import { writeAudit } from '../../lib/assetRef.js';
 
 import {
   isUniqueViolation,
@@ -451,6 +452,21 @@ export async function createAnnouncement(
       'Pengumuman gagal disimpan',
     );
   }
+
+  // Catat ke audit log (tabel announcements tidak punya trigger audit).
+  await writeAudit({
+    userId: user.id,
+    username: user.username,
+    action: 'ANNOUNCEMENT_CREATED',
+    resourceType: 'announcements',
+    resourceId: announcement.announcement_id,
+    detail: {
+      title: input.title,
+      target_group: input.target_group,
+      scheduled: publishAt.getTime() > Date.now(),
+    },
+    ip,
+  });
 
   // Email dan notifikasi diproses setelah transaksi utama commit.
   if (publishAt.getTime() <= Date.now()) {
