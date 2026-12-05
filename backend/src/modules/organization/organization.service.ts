@@ -151,6 +151,11 @@ export async function archivePeriod(id: number, confirmName: string, user: AuthU
   if (pending[0]?.n) {
     throw new AppError('ERR-VAL-01', `Masih ada ${pending[0].n} pengajuan iuran kas yang menunggu verifikasi. Selesaikan dulu sebelum mengarsipkan`);
   }
+  // FSD-2.26: serah terima yang belum diputuskan PHT harus selesai dulu
+  const ho = await query<{ n: number }>(`SELECT COUNT(*) AS n FROM handovers WHERE period_id = @id AND status = N'MENUNGGU'`, { id });
+  if (ho[0]?.n) {
+    throw new AppError('ERR-VAL-01', `Masih ada ${ho[0].n} serah terima jabatan yang menunggu persetujuan PHT. Putuskan dulu sebelum mengarsipkan`);
+  }
 
   const affected = await query<{ user_id: string }>(
     `SELECT DISTINCT ur.user_id FROM user_roles ur JOIN officers o ON o.officer_id = ur.officer_id
@@ -312,6 +317,11 @@ export async function updateDivision(id: number, input: UpdateDivisionInput, use
 export async function createPosition(divisionId: number, input: CreatePositionInput, user: AuthUser, ip?: string) {
   const d = await getDivisionRow(divisionId);
   assertNotArchived(d);
+  // Satu divisi hanya punya satu jabatan pimpinan (Kepala Divisi / Ketua)
+  if (input.is_leader) {
+    const leader = await query(`SELECT 1 AS x FROM positions WHERE division_id = @d AND is_leader = 1`, { d: divisionId });
+    if (leader.length) throw new AppError('ERR-DATA-02', 'Divisi ini sudah memiliki jabatan pimpinan');
+  }
   try {
     const rows = await withTransaction(user, ip, async (tx) =>
       query<{ position_id: number }>(
@@ -368,8 +378,8 @@ export async function getOfficer(id: string) {
 
 export async function createOfficer(input: CreateOfficerInput, user: AuthUser, ip?: string) {
   const officerId = await withTransaction(user, ip, async (tx) => {
-    const pos = await query<{ period_id: number; status: string; start_date: unknown; end_date: unknown; division_id: number }>(
-      `SELECT p.period_id, p.status, p.start_date, p.end_date, dv.division_id
+    const pos = await query<{ period_id: number; status: string; start_date: unknown; end_date: unknown; division_id: number; is_leader: boolean }>(
+      `SELECT p.period_id, p.status, p.start_date, p.end_date, dv.division_id, ps.is_leader
        FROM positions ps JOIN divisions dv ON dv.division_id = ps.division_id JOIN periods p ON p.period_id = dv.period_id
        WHERE ps.position_id = @id`,
       { id: input.position_id },
@@ -383,14 +393,26 @@ export async function createOfficer(input: CreateOfficerInput, user: AuthUser, i
     );
     if (!mem[0]) throw new AppError('ERR-DATA-01', 'Data umat tidak ditemukan');
 
-    // BR-63: satu umat satu jabatan pada satu divisi dalam satu periode
-    const dup = await query(
-      `SELECT 1 AS x FROM officers o JOIN positions ps ON ps.position_id = o.position_id
-       WHERE o.member_id = @m AND ps.division_id = @d AND (o.end_date IS NULL OR o.end_date >= @today)`,
-      { m: input.member_id, d: pos[0].division_id, today: todayWib() },
+    // Jabatan pimpinan (Kepala Divisi/Ketua) hanya boleh diisi satu orang aktif
+    if (pos[0].is_leader) {
+      const held = await query(
+        `SELECT 1 AS x FROM officers WHERE position_id = @p AND (end_date IS NULL OR end_date >= @today)`,
+        { p: input.position_id, today: todayWib() },
+        tx,
+      );
+      if (held.length) throw new AppError('ERR-DATA-02', 'Jabatan pimpinan sudah terisi. Akhiri jabatan pengurus yang lama terlebih dahulu');
+    }
+
+    // BR-63 (diperketat): satu umat hanya boleh memegang satu jabatan pengurus aktif.
+    // Untuk pindah jabatan, akhiri dulu jabatan yang lama.
+    const dup = await query<{ position_name: string; division_name: string }>(
+      `SELECT TOP 1 ps.position_name, dv.division_name
+       FROM officers o JOIN positions ps ON ps.position_id = o.position_id JOIN divisions dv ON dv.division_id = ps.division_id
+       WHERE o.member_id = @m AND (o.end_date IS NULL OR o.end_date >= @today)`,
+      { m: input.member_id, today: todayWib() },
       tx,
     );
-    if (dup.length) throw new AppError('ERR-DATA-02', 'Umat ini sudah menjabat di divisi tersebut pada periode ini');
+    if (dup.length) throw new AppError('ERR-DATA-02', `Umat ini sudah menjabat sebagai ${dup[0].position_name} (${dup[0].division_name}). Akhiri jabatan tersebut terlebih dahulu`);
 
     const start = input.start_date ?? todayWib();
     const pStart = ymd(pos[0].start_date), pEnd = ymd(pos[0].end_date);

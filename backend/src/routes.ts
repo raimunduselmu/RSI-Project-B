@@ -11,6 +11,7 @@ import { incidentsRoutes } from './modules/incidents/incidents.routes.js';
 import { stocktakesRoutes } from './modules/stocktakes/stocktakes.routes.js';
 import { membersRoutes } from './modules/members/members.routes.js';
 import { organizationRoutes } from './modules/organization/organization.routes.js';
+import { internalCronRoutes } from './jobs/internalCron.routes.js';
 import { liturgyRoutes } from './modules/liturgy/liturgy.routes.js';
 import { eventsRoutes } from './modules/events/events.routes.js';
 import { financeRoutes } from './modules/finance/finance.routes.js';
@@ -47,6 +48,7 @@ apiRouter.use('/incidents', incidentsRoutes);
 apiRouter.use('/stocktakes', stocktakesRoutes);
 apiRouter.use('/members', membersRoutes);
 apiRouter.use('/', organizationRoutes);
+apiRouter.use('/', internalCronRoutes); // GET /internal/cron/daily (Vercel Cron)
 apiRouter.use('/', liturgyRoutes);
 apiRouter.use('/events', eventsRoutes);
 apiRouter.use('/finance', financeRoutes);

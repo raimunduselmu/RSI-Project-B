@@ -26,7 +26,8 @@ export const UPLOAD = {
 
 export const RATE_LIMIT = {
   PUBLIC_FORM: { windowMs: 60 * 60 * 1000, limit: 5 },                         // 5/jam/IP
-  STATUS_CHECK: { windowMs: 60 * 60 * 1000, limit: 10 },                       // 10/jam/IP
+  STATUS_CHECK: { windowMs: 60 * 60 * 1000, limit: 30 },                       // 30/jam/IP (Wi-Fi kampus dipakai bersama)
+  EVENT_REGISTER: { windowMs: 60 * 60 * 1000, limit: 30 },                     // 30/jam/IP; duplikat sudah dicegah lewat nomor HP
 } as const;
 
 export const EMAIL_RETRY = { MAX_ATTEMPTS: 3 } as const;                       // BR-113

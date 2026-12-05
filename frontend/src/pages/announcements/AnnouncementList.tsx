@@ -29,8 +29,6 @@ const TARGETS = [
 export default function AnnouncementList() {
   const [title, setTitle] = useState('');
   const [message, setMessage] = useState('');
-  const [app, setApp] = useState(true);
-  const [email, setEmail] = useState(false);
   const [target, setTarget] = useState('PENGURUS');
   const [publishAt, setPublishAt] = useState('');
   const [saving, setSaving] = useState(false);
@@ -44,8 +42,7 @@ export default function AnnouncementList() {
     e.preventDefault();
     setError(null);
     setSuccess(null);
-    const channels = [app && 'APLIKASI', email && 'EMAIL'].filter(Boolean) as string[];
-    if (!channels.length) return setError(new ApiError(422, 'ERR-VAL-01', 'Pilih minimal satu kanal.'));
+    const channels = ['APLIKASI']; // kanal email dinonaktifkan; pengumuman tampil di aplikasi
     setSaving(true);
     try {
       await api.post('/communications/announcements', {
@@ -83,17 +80,9 @@ export default function AnnouncementList() {
           {error && !error.details && <Alert tone="error">{error.message}</Alert>}
           <Input no={1} label="Judul" required maxLength={150} value={title} onChange={(e) => setTitle(e.target.value)} error={err('title')} />
           <Textarea no={2} label="Pesan" required maxLength={1000} rows={4} value={message} onChange={(e) => setMessage(e.target.value)} error={err('message')} />
-          <div className="space-y-1.5">
-            <p className="field-label">Kanal <span className="text-rose-600">*</span></p>
-            <div className="flex gap-5 text-sm text-ink/85">
-              <label className="flex items-center gap-2"><input type="checkbox" className="check" checked={app} onChange={(e) => setApp(e.target.checked)} /> Aplikasi</label>
-              <label className="flex items-center gap-2"><input type="checkbox" className="check" checked={email} onChange={(e) => setEmail(e.target.checked)} /> Email</label>
-            </div>
-            <p className="text-xs text-ink/55">WhatsApp tidak dikirim otomatis; gunakan tautan wa.me. Email baru terkirim setelah SMTP dikonfigurasi.</p>
-            {err('channels') && <p className="text-xs text-rose-600">{err('channels')}</p>}
-          </div>
-          <Select no={4} label="Kelompok Penerima" required value={target} onChange={(e) => setTarget(e.target.value)} options={TARGETS} error={err('target_group')} />
-          <Input no={5} label="Jadwal Kirim" type="datetime-local" value={publishAt} onChange={(e) => setPublishAt(e.target.value)} hint="Kosongkan untuk kirim sekarang" error={err('publish_at')} />
+          <p className="text-xs text-ink/55">Pengumuman tampil di aplikasi (notifikasi dan halaman pengumuman). WhatsApp tidak dikirim otomatis; gunakan tautan wa.me.</p>
+          <Select no={3} label="Kelompok Penerima" required value={target} onChange={(e) => setTarget(e.target.value)} options={TARGETS} error={err('target_group')} />
+          <Input no={4} label="Jadwal Kirim" type="datetime-local" value={publishAt} onChange={(e) => setPublishAt(e.target.value)} hint="Kosongkan untuk kirim sekarang" error={err('publish_at')} />
         </>
       }
       listTitle="Log Pengiriman"

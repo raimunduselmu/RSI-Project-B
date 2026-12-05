@@ -17,9 +17,11 @@ interface Props<T> {
   onRowClick?: (row: T) => void;
   /** baris yang sedang dipilih (disorot) */
   isActive?: (row: T) => boolean;
+  /** kelas tambahan per baris (mis. sorotan tipis baris yang perlu tindakan) */
+  rowClassName?: (row: T) => string | undefined;
 }
 
-export function Table<T>({ columns, rows, empty = 'Belum ada data', rowKey, onRowClick, isActive }: Props<T>) {
+export function Table<T>({ columns, rows, empty = 'Belum ada data', rowKey, onRowClick, isActive, rowClassName }: Props<T>) {
   const align = (a?: Column<T>['align']) => (a === 'right' ? 'text-right' : a === 'center' ? 'text-center' : 'text-left');
   return (
     <div className="overflow-x-auto rounded-xl border border-slate-900/[0.08]">
@@ -48,7 +50,7 @@ export function Table<T>({ columns, rows, empty = 'Belum ada data', rowKey, onRo
                 className={cn(
                   'transition',
                   onRowClick && 'cursor-pointer',
-                  isActive?.(r) ? 'bg-ember-500/[0.12] shadow-[inset_3px_0_0_0_#FF7F2A]' : 'hover:bg-ember-50',
+                  isActive?.(r) ? 'bg-ember-500/[0.12] shadow-[inset_3px_0_0_0_#FF7F2A]' : cn('hover:bg-ember-50', rowClassName?.(r)),
                 )}
               >
                 {columns.map((c, j) => (

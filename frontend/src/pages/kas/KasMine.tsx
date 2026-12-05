@@ -372,7 +372,8 @@ export default function KasMine() {
                       <div className="flex flex-wrap items-center gap-5">
                         <img
                           src={
-                            data.methods.QRIS.qris_image_url.startsWith('http')
+                            // URL dari backend sudah lengkap (/api/v1/...), jangan diberi awalan BASE lagi
+                            data.methods.QRIS.qris_image_url.startsWith('http') || data.methods.QRIS.qris_image_url.startsWith('/api/')
                               ? data.methods.QRIS.qris_image_url
                               : `${BASE.replace(/\/$/, '')}${data.methods.QRIS.qris_image_url.startsWith('/') ? '' : '/'}${data.methods.QRIS.qris_image_url}`
                           }

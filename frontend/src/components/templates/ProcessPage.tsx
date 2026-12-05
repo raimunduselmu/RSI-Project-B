@@ -23,6 +23,8 @@ export interface ProcessPageProps<T> {
   /** isi panel kanan untuk baris terpilih */
   panel: (row: T) => ReactNode;
   emptyPanel?: string;
+  /** kelas tambahan per baris daftar */
+  rowClassName?: (row: T) => string | undefined;
 }
 
 export function ProcessPage<T>(p: ProcessPageProps<T>) {
@@ -33,7 +35,7 @@ export function ProcessPage<T>(p: ProcessPageProps<T>) {
       {p.filters && <div className="glass mb-6 grid gap-3 p-5 md:grid-cols-4">{p.filters}</div>}
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_400px]">
         <Card title={p.listTitle ?? 'Pengajuan'} actions={p.listActions}>
-          <Table columns={p.columns} rows={p.rows} rowKey={(r) => p.rowKey(r)} onRowClick={p.onSelect} isActive={(r) => p.rowKey(r) === selKey} />
+          <Table columns={p.columns} rows={p.rows} rowKey={(r) => p.rowKey(r)} onRowClick={p.onSelect} isActive={(r) => p.rowKey(r) === selKey} rowClassName={p.rowClassName} />
         </Card>
         <div className="glass xl:sticky xl:top-24">
           {p.selected ? p.panel(p.selected) : <p className="p-8 text-center text-sm text-ink/55">{p.emptyPanel ?? 'Pilih salah satu baris untuk diproses.'}</p>}

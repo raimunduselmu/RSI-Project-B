@@ -40,9 +40,9 @@ const MODULE_INFO: Record<string, { label: string; cond: string }> = {
   PEMINJAMAN: { label: 'Sarana Prasarana', cond: 'Setiap pengajuan peminjaman ruangan/aset dari tamu' },
   OVER_BUDGET: { label: 'Keuangan', cond: 'Pengeluaran yang melebihi sisa pos anggaran' },
   IURAN_KAS: { label: 'Keuangan', cond: 'Setiap pembayaran iuran kas; milik Bendahara diverifikasi PHT' },
-  SERAH_TERIMA: { label: 'Kepengurusan', cond: 'Serah terima jabatan / LPJ (modul belum aktif)' },
+  SERAH_TERIMA: { label: 'Kepengurusan', cond: 'Serah terima jabatan & LPJ kegiatan' },
 };
-const MODULES = [{ value: '', label: 'Semua modul' }, ...Object.keys(MODULE_INFO).map((m) => ({ value: m, label: m.replace('_', ' ') }))];
+const MODULES = [{ value: '', label: 'Semua modul' }, ...Object.keys(MODULE_INFO).map((m) => ({ value: m, label: m.replace('_', ' ') })), { value: 'LPJ', label: 'LPJ' }];
 
 export default function WorkflowPage() {
   const { data: workflows, error } = useFetch<Workflow[]>('/workflows');

@@ -26,7 +26,8 @@ export interface MenuGroup {
 
 /** Menu utama sesuai FSD v1.2 §3.1. */
 export const MENU_TOP: MenuItem[] = [
-  { label: 'Dashboard', to: '/dashboard', icon: 'home', scr: 'SCR-03' },
+  // Dashboard Sarpras hanya untuk Sarpras & PHT; pengurus lain memakai Dashboard Lintas Modul
+  { label: 'Dashboard Sarpras', to: '/dashboard', icon: 'home', scr: 'SCR-03', roles: ['Sarpras', 'PHT'] },
   {
     label: 'Dashboard Lintas Modul',
     to: '/dashboard/overview',
@@ -44,6 +45,7 @@ export const MENU_GROUPS: MenuGroup[] = [
     icon: 'package',
     items: [
       { label: 'Aset', to: '/assets', icon: 'package', scr: 'SCR-05' },
+      { label: 'Kategori Aset', to: '/assets/categories', icon: 'tag', scr: 'SCR-05', roles: ['Sarpras'] },
       {
         label: 'Peminjaman',
         to: '/admin/loans',
@@ -77,13 +79,6 @@ export const MENU_GROUPS: MenuGroup[] = [
         roles: ['Sarpras'],
       },
       {
-        label: 'Cetak Label',
-        to: '/assets/labels',
-        icon: 'tag',
-        scr: 'SCR-20',
-        roles: ['Sarpras'],
-      },
-      {
         label: 'Laporan Inventaris',
         to: '/reports',
         icon: 'chart',
@@ -110,12 +105,6 @@ export const MENU_GROUPS: MenuGroup[] = [
         scr: 'SCR-23',
       },
       {
-        label: 'Serah Terima',
-        to: '/handover',
-        icon: 'fork',
-        scr: 'SCR-24',
-      },
-      {
         label: 'Kepanitiaan Proker',
         to: '/committees',
         icon: 'userCheck',
@@ -133,13 +122,6 @@ export const MENU_GROUPS: MenuGroup[] = [
         to: '/liturgy/schedule',
         icon: 'book',
         scr: 'SCR-25',
-      },
-      {
-        label: 'Petugas Liturgi',
-        to: '/liturgy/assignments',
-        icon: 'userCheck',
-        scr: 'SCR-26',
-        roles: ['Liturgi', 'PHT', 'Pastor'],
       },
       {
         label: 'Kegiatan',

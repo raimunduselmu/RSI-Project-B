@@ -65,6 +65,13 @@ interface Member {
 
 const ROLES = ['Sarpras', 'PHT', 'Liturgi', 'Bendahara'];
 
+// Jabatan disederhanakan jadi dua pilihan per divisi. Pengurus Harian: Ketua / Wakil Ketua; divisi lain: Kepala Divisi / Staff.
+const isPht = (d: { role_name: string | null }) => d.role_name === 'PHT';
+const leaderLabel = (d: { role_name: string | null }) => (isPht(d) ? 'Ketua' : 'Kepala Divisi');
+const staffLabel = (d: { role_name: string | null }) => (isPht(d) ? 'Wakil Ketua' : 'Staff');
+const positionNameFor = (d: { role_name: string | null; division_name: string }, leader: boolean) =>
+  isPht(d) ? (leader ? 'Ketua' : 'Wakil Ketua') : `${leader ? 'Kepala Divisi' : 'Staff'} ${d.division_name}`;
+
 const today = () => new Date().toLocaleDateString('en-CA');
 
 const inputClass =
@@ -122,11 +129,17 @@ export default function OrganizationPage() {
   const [divisionDescription, setDivisionDescription] = useState('');
   const [divisionRole, setDivisionRole] = useState('');
 
-  const [positionNames, setPositionNames] = useState<Record<number, string>>({});
-  const [positionLeaders, setPositionLeaders] = useState<Record<number, boolean>>({});
-  const [positionRoles, setPositionRoles] = useState<Record<number, string>>({});
+  const [positionKinds, setPositionKinds] = useState<Record<number, 'LEADER' | 'STAFF'>>({});
 
   const [selectedMembers, setSelectedMembers] = useState<Record<number, string>>({});
+
+  // Umat yang sudah menjabat aktif tidak boleh ditempatkan lagi di jabatan lain
+  const busyMemberIds = new Set(
+    structure.divisions.flatMap((d) =>
+      d.positions.flatMap((p) => p.officers.filter((o) => o.is_active).map((o) => o.member_id)),
+    ),
+  );
+  const availableMembers = members.filter((m) => !busyMemberIds.has(m.member_id));
 
   const [copyFromPeriod, setCopyFromPeriod] = useState('');
 
@@ -396,25 +409,26 @@ export default function OrganizationPage() {
 
   async function createPosition(
     event: FormEvent<HTMLFormElement>,
-    divisionId: number,
+    division: Division,
+    kind: 'LEADER' | 'STAFF',
   ) {
     event.preventDefault();
 
-    const name = positionNames[divisionId]?.trim();
-
-    if (!name) {
-      setError('Nama jabatan wajib diisi.');
-      return;
-    }
+    const leader = kind === 'LEADER';
 
     await runAction(async () => {
-      await api.post(`/divisions/${divisionId}/positions`, {
-        position_name: name,
-        is_leader: positionLeaders[divisionId] ?? false,
-        role_name: positionRoles[divisionId] || null,
+      // nama jabatan disusun otomatis; role mengikuti role divisi
+      await api.post(`/divisions/${division.division_id}/positions`, {
+        position_name: positionNameFor(division, leader),
+        is_leader: leader,
+        role_name: null,
       });
 
-      setPositionNames((old) => ({ ...old, [divisionId]: '' }));
+      setPositionKinds((old) => {
+        const next = { ...old };
+        delete next[division.division_id];
+        return next;
+      });
     }, 'Jabatan berhasil ditambahkan.');
   }
 
@@ -723,7 +737,7 @@ export default function OrganizationPage() {
                                   {position.position_name}
                                   {position.is_leader && (
                                     <span className="ml-2 rounded bg-amber-100 px-2 py-1 text-xs text-amber-800">
-                                      Ketua
+                                      {leaderLabel(division)}
                                     </span>
                                   )}
                                 </p>
@@ -789,8 +803,8 @@ export default function OrganizationPage() {
                                   }
                                   required
                                 >
-                                  <option value="">Pilih umat aktif</option>
-                                  {members.map((member) => (
+                                  <option value="">Pilih umat aktif (belum menjabat)</option>
+                                  {availableMembers.map((member) => (
                                     <option
                                       key={member.member_id}
                                       value={member.member_id}
@@ -803,7 +817,7 @@ export default function OrganizationPage() {
 
                                 <button
                                   className={buttonClass}
-                                  disabled={saving || members.length === 0}
+                                  disabled={saving || availableMembers.length === 0}
                                 >
                                   Tetapkan pengurus
                                 </button>
@@ -814,61 +828,36 @@ export default function OrganizationPage() {
                       })}
                     </div>
 
-                    {isEditable && (
-                      <form
-                        onSubmit={(event) =>
-                          void createPosition(event, division.division_id)
-                        }
-                        className="mt-4 grid gap-2 border-t border-stone-200 pt-4 md:grid-cols-4"
-                      >
-                        <input
-                          className={inputClass}
-                          placeholder="Nama jabatan baru"
-                          value={positionNames[division.division_id] ?? ''}
-                          onChange={(event) =>
-                            setPositionNames((old) => ({
-                              ...old,
-                              [division.division_id]: event.target.value,
-                            }))
-                          }
-                          required
-                        />
-
-                        <select
-                          className={inputClass}
-                          value={positionRoles[division.division_id] ?? ''}
-                          onChange={(event) =>
-                            setPositionRoles((old) => ({
-                              ...old,
-                              [division.division_id]: event.target.value,
-                            }))
-                          }
+                    {isEditable && (() => {
+                      const leaderTaken = division.positions.some((p) => p.is_leader);
+                      const staffTaken = division.positions.some((p) => !p.is_leader);
+                      if (leaderTaken && staffTaken) return null;
+                      const kind = positionKinds[division.division_id] ?? (leaderTaken ? 'STAFF' : 'LEADER');
+                      return (
+                        <form
+                          onSubmit={(event) => void createPosition(event, division, kind)}
+                          className="mt-4 flex flex-wrap items-center gap-2 border-t border-stone-200 pt-4"
                         >
-                          <option value="">Ikuti role divisi</option>
-                          {ROLES.map((role) => (
-                            <option key={role} value={role}>{role}</option>
-                          ))}
-                        </select>
-
-                        <label className="flex items-center gap-2 text-sm text-stone-700">
-                          <input
-                            type="checkbox"
-                            checked={positionLeaders[division.division_id] ?? false}
+                          <select
+                            className={`${inputClass} w-auto min-w-[180px]`}
+                            value={kind}
                             onChange={(event) =>
-                              setPositionLeaders((old) => ({
+                              setPositionKinds((old) => ({
                                 ...old,
-                                [division.division_id]: event.target.checked,
+                                [division.division_id]: event.target.value as 'LEADER' | 'STAFF',
                               }))
                             }
-                          />
-                          Jabatan ketua
-                        </label>
+                          >
+                            <option value="LEADER" disabled={leaderTaken}>{leaderLabel(division)}</option>
+                            <option value="STAFF" disabled={staffTaken}>{staffLabel(division)}</option>
+                          </select>
 
-                        <button className={secondaryButtonClass} disabled={saving}>
-                          Tambah jabatan
-                        </button>
-                      </form>
-                    )}
+                          <button className={secondaryButtonClass} disabled={saving}>
+                            Tambah jabatan
+                          </button>
+                        </form>
+                      );
+                    })()}
                   </div>
                 ))}
               </div>

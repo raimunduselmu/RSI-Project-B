@@ -157,10 +157,10 @@ export default function MemberList() {
           </div>
           <div className="grid grid-cols-2 gap-3">
             <Input no={5} label="Telepon" maxLength={20} value={phone} onChange={(e) => setPhone(e.target.value)} error={err('phone')} />
-            <Input label="Tahun Masuk" type="number" min={1900} max={2100} value={entryYear} onChange={(e) => setEntryYear(e.target.value)} error={err('entry_year')} />
+            <Input no={6} label="Tahun Masuk Keumatan" type="number" min={1900} max={new Date().getFullYear()} placeholder="mis. 2024" value={entryYear} onChange={(e) => setEntryYear(e.target.value)} error={err('entry_year')} />
           </div>
-          <Input no={6} label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} error={err('email')} />
-          <Select no={7} label="Status Keaktifan" required value={status} onChange={(e) => setStatus(e.target.value)} options={['AKTIF', 'NONAKTIF', 'ALUMNI']} />
+          <Input no={7} label="Email (opsional)" type="email" value={email} onChange={(e) => setEmail(e.target.value)} error={err('email')} />
+          <Select no={8} label="Status Keaktifan" required value={status} onChange={(e) => setStatus(e.target.value)} options={['AKTIF', 'NONAKTIF', 'ALUMNI']} />
           <label className="flex gap-3 rounded-xl border border-amber-300/25 bg-amber-400/[0.07] p-3 text-sm text-amber-700">
             <input type="checkbox" className="check mt-0.5" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
             Pemilik data telah menyetujui pengelolaan data pribadinya sesuai UU PDP. (Wajib)

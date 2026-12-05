@@ -6,7 +6,7 @@ import { Alert, Badge, Button, Card, Input, Segmented, Select, Textarea } from '
 import { useFetch } from '@/hooks/useFetch';
 import { usePaged, qs } from '@/hooks/usePaged';
 import { api, ApiError } from '@/lib/api';
-import { rupiah, tanggal } from '@/lib/format';
+import { rupiah, tanggal, tanggalJam } from '@/lib/format';
 
 type Kind = 'PERSEMBAHAN' | 'UANG' | 'BARANG';
 
@@ -22,6 +22,14 @@ interface Rec {
   note: string | null;
   asset_codes: string | null;
   has_correction: number;
+}
+interface Correction {
+  correction_id: string;
+  reason: string;
+  old_values: string | null;
+  new_values: string | null;
+  corrected_by_name: string;
+  created_at: string;
 }
 interface Donor {
   donor_id: number;
@@ -64,6 +72,9 @@ export default function DonationPage() {
   const [cNote, setCNote] = useState('');
   const [cError, setCError] = useState<ApiError | null>(null);
   const [cBusy, setCBusy] = useState(false);
+  // Riwayat koreksi (dibuka dari lencana DIKOREKSI)
+  const [journal, setJournal] = useState<Rec | null>(null);
+  const journalData = useFetch<Correction[]>(journal ? `/donations/${journal.donation_id}/corrections` : null);
 
   const { rows, meta, error: listError, reload } = usePaged<Rec>(`/donations${qs({ q, donation_type: fType, page, per_page: 15 })}`);
   const donors = usePaged<Donor>(`/donations/donors${qs({ per_page: 100 })}`);
@@ -162,7 +173,7 @@ export default function DonationPage() {
           </div>
           {kind !== 'PERSEMBAHAN' && (
             <Select
-              no={2}
+             
               label="Donatur"
               required={kind === 'BARANG'}
               value={donorSel}
@@ -188,17 +199,17 @@ export default function DonationPage() {
               </label>
             </div>
           )}
-          {kind !== 'BARANG' && <Input no={3} label="Nominal (Rp)" required inputMode="numeric" placeholder="0" value={amount} onChange={(e) => setAmount(digits(e.target.value))} error={err('amount')} />}
+          {kind !== 'BARANG' && <Input label="Nominal (Rp)" required inputMode="numeric" placeholder="0" value={amount} onChange={(e) => setAmount(digits(e.target.value))} error={err('amount')} />}
           {kind === 'BARANG' && (
             <>
               <div className="grid grid-cols-[1.4fr_1fr] gap-3">
-                <Input no={4} label="Nama Barang" required maxLength={150} value={itemName} onChange={(e) => setItemName(e.target.value)} error={err('item_name')} />
+                <Input label="Nama Barang" required maxLength={150} value={itemName} onChange={(e) => setItemName(e.target.value)} error={err('item_name')} />
                 <Select label="Kategori" required value={cat} onChange={(e) => setCatId(e.target.value)} error={err('item_category_id')} options={(categories ?? []).map((c) => ({ value: String(c.category_id), label: c.category_name }))} />
               </div>
-              <Input no={5} label="Jumlah Barang" type="number" min={1} max={500} required value={qty} onChange={(e) => setQty(e.target.value)} error={err('quantity')} />
+              <Input label="Jumlah Barang" type="number" min={1} max={500} required value={qty} onChange={(e) => setQty(e.target.value)} error={err('quantity')} />
             </>
           )}
-          <Input no={6} label="Tanggal Terima" type="date" required max={today()} value={date} onChange={(e) => setDate(e.target.value)} error={err('received_date')} />
+          <Input label="Tanggal Terima" type="date" required max={today()} value={date} onChange={(e) => setDate(e.target.value)} error={err('received_date')} />
           <Textarea label="Catatan" rows={2} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
           {kind === 'BARANG' && <Alert tone="info">Donasi barang otomatis membentuk catatan aset baru (FSD-2.42). Sarpras dinotifikasi untuk melengkapi lokasi dan kondisi.</Alert>}
         </>
@@ -228,15 +239,26 @@ export default function DonationPage() {
       rows={rows}
       rowKey={(r) => r.donation_id}
       columns={[
-        { header: 'Tanggal', cell: (r) => <span className="font-mono text-[12.5px]">{tanggal(r.received_date)}</span> },
+        { header: 'Tanggal', cell: (r) => <span className="whitespace-nowrap font-mono text-[12.5px]">{tanggal(r.received_date)}</span> },
         { header: 'Jenis', cell: (r) => <Badge status={r.donation_type} /> },
         { header: 'Donatur', cell: (r) => r.donor_name },
         {
           header: 'Keterangan',
           cell: (r) => (
             <span>
-              {r.donation_type === 'BARANG' ? `${r.item_name ?? '—'} ×${r.quantity ?? 1}${r.asset_codes ? ` → ${r.asset_codes}` : ''}` : (r.note ?? '—')}
-              {r.has_correction ? <span className="ml-2 align-middle"><Badge status="DIKOREKSI" tone="amber" /></span> : null}
+              {r.donation_type === 'BARANG' ? (
+                // kode aset disembunyikan agar tabel ringkas; muncul saat kursor di nama barang
+                <span title={r.asset_codes ? `Kode aset: ${r.asset_codes}` : undefined} className={r.asset_codes ? 'cursor-help border-b border-dotted border-ink/40' : undefined}>
+                  {`${r.item_name ?? '—'} ×${r.quantity ?? 1}`}
+                </span>
+              ) : (
+                (r.note ?? '—')
+              )}
+              {r.has_correction ? (
+                <button type="button" title="Lihat riwayat koreksi" className="ml-2 align-middle" onClick={() => setJournal(r)}>
+                  <Badge status="DIKOREKSI" tone="amber" />
+                </button>
+              ) : null}
             </span>
           ),
         },
@@ -254,6 +276,38 @@ export default function DonationPage() {
       afterTable={
         <>
           {listError && <Alert tone="error">{listError.status === 403 ? 'Anda tidak berwenang melihat data donasi (hanya Bendahara, PHT, Admin).' : listError.message}</Alert>}
+          {journal && (
+            <Card
+              title={`Riwayat koreksi: ${journal.donation_type === 'BARANG' ? (journal.item_name ?? 'barang') : journal.donor_name} (${tanggal(journal.received_date)})`}
+              actions={
+                <Button size="sm" variant="ghost" onClick={() => setJournal(null)}>
+                  Tutup
+                </Button>
+              }
+            >
+              {journalData.loading ? (
+                <p className="text-sm text-ink/55">Memuat…</p>
+              ) : (journalData.data ?? []).length === 0 ? (
+                <p className="text-sm text-ink/55">Belum ada koreksi.</p>
+              ) : (
+                <ul className="space-y-3 text-sm">
+                  {(journalData.data ?? []).map((c) => (
+                    <li key={c.correction_id} className="rounded-xl border border-slate-900/[0.08] bg-white p-3">
+                      <p className="text-ink">{c.reason}</p>
+                      <p className="mt-1 font-mono text-[11px] text-ink/50">
+                        {c.corrected_by_name} · {tanggalJam(c.created_at)}
+                      </p>
+                      {(c.old_values || c.new_values) && (
+                        <p className="mt-1 text-xs text-ink/60">
+                          {c.old_values ?? '—'} → {c.new_values ?? '—'}
+                        </p>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          )}
           {corr && (
             <Card title={`Koreksi: ${corr.donation_type === 'BARANG' ? (corr.item_name ?? 'barang') : corr.donor_name} (${tanggal(corr.received_date)})`}>
               <form className="space-y-3" onSubmit={submitCorrection}>

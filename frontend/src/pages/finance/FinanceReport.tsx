@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
+import { useFetch } from '@/hooks/useFetch';
 import { Alert, Badge, Button, Card, Spinner } from '@/components/ui';
 import { PageHeader } from '@/components/shared/PageHeader';
 
@@ -70,6 +71,9 @@ export default function FinanceReport() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
+  // Kosong = periode aktif (default backend)
+  const [periodId, setPeriodId] = useState('');
+  const { data: periods } = useFetch<{ period_id: number; period_name: string; status?: string }[]>('/periods');
 
   useEffect(() => {
     let active = true;
@@ -79,7 +83,9 @@ export default function FinanceReport() {
       setError('');
 
       try {
-        const result = await api.get<FinanceReportData>('/finance/reports');
+        const result = await api.get<FinanceReportData>(
+          periodId ? `/finance/reports?period_id=${periodId}` : '/finance/reports',
+        );
 
         if (active) {
           setReport(result);
@@ -104,7 +110,7 @@ export default function FinanceReport() {
     return () => {
       active = false;
     };
-  }, [refreshKey]);
+  }, [refreshKey, periodId]);
 
   const summary = report?.ringkasan;
 
@@ -154,10 +160,22 @@ export default function FinanceReport() {
         <>
           <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <p className="text-sm text-stone-500">Periode laporan</p>
-              <p className="font-semibold text-stone-800">
-                {report.period.period_name}
-              </p>
+              <label htmlFor="report-period" className="text-sm text-stone-500">
+                Periode laporan
+              </label>
+              <select
+                id="report-period"
+                className="field mt-1 min-w-56"
+                value={periodId || String(report.period.period_id)}
+                onChange={(e) => setPeriodId(e.target.value)}
+              >
+                {(periods ?? [report.period]).map((p) => (
+                  <option key={p.period_id} value={p.period_id}>
+                    {p.period_name}
+                    {'status' in p && p.status === 'AKTIF' ? ' (aktif)' : ''}
+                  </option>
+                ))}
+              </select>
             </div>
 
             <Badge

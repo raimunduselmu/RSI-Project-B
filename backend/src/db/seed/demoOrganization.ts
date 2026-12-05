@@ -9,18 +9,30 @@ const PERIOD = { name: '2026/2027', start: '2026-07-01', end: '2027-06-30' };
 
 // divisi → role divisi; jabatan → [nama, ketua?, role khusus jabatan]
 const STRUCTURE: { division: string; role: string | null; positions: [string, boolean, string | null][] }[] = [
-  { division: 'Pengurus Harian', role: 'PHT', positions: [['Ketua', true, null], ['Bendahara', false, 'Bendahara']] },
-  { division: 'Sarana Prasarana', role: 'Sarpras', positions: [['Kepala Divisi Sarpras', true, null], ['Anggota Sarpras', false, null]] },
-  { division: 'Liturgi', role: 'Liturgi', positions: [['Koordinator Liturgi', true, null], ['Anggota Liturgi', false, null]] },
+  { division: 'Pengurus Harian', role: 'PHT', positions: [['Ketua', true, null], ['Wakil Ketua', false, null]] },
+  { division: 'Keuangan', role: 'Bendahara', positions: [['Kepala Divisi Keuangan', true, null], ['Staff Keuangan', false, null]] },
+  { division: 'Sekretariat', role: null, positions: [['Kepala Divisi Sekretariat', true, null], ['Staff Sekretariat', false, null]] },
+  { division: 'Sarana Prasarana', role: 'Sarpras', positions: [['Kepala Divisi Sarana Prasarana', true, null], ['Staff Sarana Prasarana', false, null]] },
+  { division: 'Liturgi', role: 'Liturgi', positions: [['Kepala Divisi Liturgi', true, null], ['Staff Liturgi', false, null]] },
+];
+
+// Penyesuaian data demo lama (sebelum aturan Kepala Divisi/Staff): [divisi lama, nama lama, divisi baru, nama baru]
+const RENAMES: [string, string, string, string][] = [
+  ['Pengurus Harian', 'Bendahara', 'Keuangan', 'Kepala Divisi Keuangan'],
+  ['Sarana Prasarana', 'Kepala Divisi Sarpras', 'Sarana Prasarana', 'Kepala Divisi Sarana Prasarana'],
+  ['Sarana Prasarana', 'Anggota Sarpras', 'Sarana Prasarana', 'Staff Sarana Prasarana'],
+  ['Liturgi', 'Koordinator Liturgi', 'Liturgi', 'Kepala Divisi Liturgi'],
+  ['Liturgi', 'Anggota Liturgi', 'Liturgi', 'Staff Liturgi'],
 ];
 
 // umat → akun (boleh null = pengurus tanpa akun), jabatan
 const OFFICERS: { name: string; nim: string; username: string | null; division: string; position: string }[] = [
   { name: 'Gregorius Bima', nim: 'L0224011', username: 'gregorius.pht', division: 'Pengurus Harian', position: 'Ketua' },
-  { name: 'Maria Christina', nim: 'L0224018', username: 'maria.bendahara', division: 'Pengurus Harian', position: 'Bendahara' },
-  { name: 'Fransiskus Adi', nim: 'L0224023', username: 'fransiskus.sarpras', division: 'Sarana Prasarana', position: 'Kepala Divisi Sarpras' },
-  { name: 'Yohanes Krisna', nim: 'L0224030', username: 'yohanes.liturgi', division: 'Liturgi', position: 'Koordinator Liturgi' },
-  { name: 'Agnes Putri', nim: 'L0225007', username: null, division: 'Liturgi', position: 'Anggota Liturgi' },
+  { name: 'Maria Christina', nim: 'L0224018', username: 'maria.bendahara', division: 'Keuangan', position: 'Kepala Divisi Keuangan' },
+  { name: 'Theresia Dewi', nim: 'L0225012', username: null, division: 'Sekretariat', position: 'Kepala Divisi Sekretariat' },
+  { name: 'Fransiskus Adi', nim: 'L0224023', username: 'fransiskus.sarpras', division: 'Sarana Prasarana', position: 'Kepala Divisi Sarana Prasarana' },
+  { name: 'Yohanes Krisna', nim: 'L0224030', username: 'yohanes.liturgi', division: 'Liturgi', position: 'Kepala Divisi Liturgi' },
+  { name: 'Agnes Putri', nim: 'L0225007', username: null, division: 'Liturgi', position: 'Staff Liturgi' },
 ];
 const OFFICER_START = '2026-08-01';
 
@@ -45,6 +57,20 @@ export async function seedDemoOrganization() {
   const period = (await pool.request().input('n', PERIOD.name).query(`SELECT period_id, status FROM periods WHERE period_name = @n`)).recordset[0];
   if (!period || period.status !== 'AKTIF') return console.log('• demo kepengurusan dilewati (periode demo sudah diarsipkan atau ada periode AKTIF lain)');
 
+  // 2a. Divisi dibuat lebih dulu, lalu jabatan lama dipindah/diganti namanya (aman diulang)
+  for (const d of STRUCTURE) {
+    await pool.request().input('p', period.period_id).input('n', d.division).input('r', d.role).query(`
+      IF NOT EXISTS (SELECT 1 FROM divisions WHERE period_id = @p AND division_name = @n)
+        INSERT INTO divisions (period_id, division_name, role_id) SELECT @p, @n, (SELECT role_id FROM roles WHERE role_name = @r);`);
+  }
+  for (const [oldDiv, oldName, newDiv, newName] of RENAMES) {
+    await pool.request().input('p', period.period_id).input('od', oldDiv).input('on', oldName).input('nd', newDiv).input('nn', newName).query(`
+      DECLARE @newdiv INT = (SELECT division_id FROM divisions WHERE period_id = @p AND division_name = @nd);
+      UPDATE ps SET position_name = @nn, division_id = @newdiv
+      FROM positions ps JOIN divisions dv ON dv.division_id = ps.division_id
+      WHERE dv.period_id = @p AND dv.division_name = @od AND ps.position_name = @on AND @newdiv IS NOT NULL;`);
+  }
+
   // 2. Divisi & jabatan
   for (const d of STRUCTURE) {
     await pool.request().input('p', period.period_id).input('n', d.division).input('r', d.role).query(`
@@ -54,7 +80,10 @@ export async function seedDemoOrganization() {
       await pool.request().input('p', period.period_id).input('d', d.division).input('n', pos).input('l', leader).input('r', role).query(`
         DECLARE @div INT = (SELECT division_id FROM divisions WHERE period_id = @p AND division_name = @d);
         IF NOT EXISTS (SELECT 1 FROM positions WHERE division_id = @div AND position_name = @n)
-          INSERT INTO positions (division_id, position_name, is_leader, role_id) SELECT @div, @n, @l, (SELECT role_id FROM roles WHERE role_name = @r);`);
+          INSERT INTO positions (division_id, position_name, is_leader, role_id) SELECT @div, @n, @l, (SELECT role_id FROM roles WHERE role_name = @r);
+        ELSE
+          -- jabatan hasil RENAMES (mis. Bendahara → Kepala Divisi Keuangan) membawa status pimpinan & role lama
+          UPDATE positions SET is_leader = @l, role_id = (SELECT role_id FROM roles WHERE role_name = @r) WHERE division_id = @div AND position_name = @n;`);
     }
   }
 

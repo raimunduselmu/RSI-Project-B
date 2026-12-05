@@ -16,7 +16,7 @@ const SELECT = `
          (SELECT COUNT(*) FROM usage_report_items ui WHERE ui.report_id = ur.report_id) AS asset_count
   FROM usage_reports ur LEFT JOIN rooms r ON r.room_id = ur.room_id`;
 
-type UsageRow = { report_id: string; reporter_user_id: string | null; status: string; activity_name: string; [k: string]: unknown };
+type UsageRow = { report_id: string; reporter_user_id: string | null; status: string; activity_name: string; start_at: Date | string; [k: string]: unknown };
 
 export async function list(q: ListUsageQuery, user: AuthUser, page: number, perPage: number) {
   const where = ['1=1'];
@@ -95,6 +95,10 @@ export async function finish(id: string, input: FinishUsageInput, user: AuthUser
   const isOwner = String(report.reporter_user_id).toLowerCase() === user.id.toLowerCase();
   if (!isOwner && !user.roles.some((r) => ['Admin', 'Sarpras'].includes(r))) throw new AppError('ERR-AUTH-03');
   if (report.status !== 'BERLANGSUNG') throw new AppError('ERR-USE-01');
+  // Pemakaian yang masih terjadwal (belum mulai) tidak boleh ditandai selesai
+  if (new Date(report.start_at).getTime() > Date.now()) {
+    throw new AppError('ERR-USE-01', 'Pemakaian belum dimulai. Tandai selesai setelah waktu mulai.');
+  }
 
   const cond = new Map(input.items.map((i) => [i.asset_id.toLowerCase(), i.condition_after]));
   const items = report.items as { asset_id: string; asset_code: string }[];

@@ -1,6 +1,6 @@
 -- sp_approve_loan
 -- TSD 5.1 | FSD-2.11 | POST /loans/{id}/approve & /reject — workflow Peminjaman 1 tahap (Sarpras/Admin)
--- Hasil: SUCCESS_APPROVED | SUCCESS_REJECTED | REASON_REQUIRED | ALREADY_PROCESSED | NOT_AUTHORIZED | TIME_CONFLICT | NOT_FOUND
+-- Hasil: SUCCESS_APPROVED | SUCCESS_REJECTED | REASON_REQUIRED | ALREADY_PROCESSED | NOT_AUTHORIZED | TIME_CONFLICT | EXPIRED | NOT_FOUND
 CREATE OR ALTER PROCEDURE dbo.sp_approve_loan
   @loan_id     UNIQUEIDENTIFIER,
   @approver_id UNIQUEIDENTIFIER,
@@ -43,6 +43,8 @@ BEGIN
     END
     ELSE
     BEGIN
+      -- Waktu peminjaman yang sudah lewat tidak bisa disetujui lagi
+      IF @end <= SYSUTCDATETIME() BEGIN SET @result = N'EXPIRED'; ROLLBACK; RETURN; END;
       -- Cek ulang bentrok sebelum disetujui (BR-26)
       SET @assets = ISNULL((SELECT N'[' + STRING_AGG(N'"' + CAST(asset_id AS NVARCHAR(36)) + N'"', N',') + N']'
                             FROM dbo.loan_items WHERE loan_id = @loan_id), N'[]');

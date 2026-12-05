@@ -3,6 +3,7 @@
 -- Mengembalikan daftar jadwal yang BENTROK. Tidak ada baris = tersedia.
 -- Bentrok bila mulai_A < selesai_B AND selesai_A > mulai_B (BR-19).
 -- Sumber pemblokir: peminjaman DISETUJUI/DIAMBIL dan pemakaian internal BERLANGSUNG (BR-20, BR-31).
+-- Peminjaman DIAMBIL yang melewati jam selesai tetap memblokir sampai dikembalikan (barang/kunci belum kembali).
 -- TODO (BACKLOG): liturgy_schedules TERBIT & events saat tabelnya dibuat.
 CREATE OR ALTER FUNCTION dbo.fn_check_availability (
   @room_id INT,
@@ -42,7 +43,8 @@ RETURN
   )
 
   AND lr.start_at < @end_at
-  AND lr.end_at > @start_at
+  -- DIAMBIL yang lewat jam selesai tetap memblokir sampai dikembalikan
+  AND (CASE WHEN lr.status = N'DIAMBIL' AND lr.end_at < SYSUTCDATETIME() THEN CAST('9999-12-31' AS DATETIME2) ELSE lr.end_at END) > @start_at
 
   AND (
     (

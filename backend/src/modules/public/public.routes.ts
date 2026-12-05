@@ -43,5 +43,6 @@ publicRoutes.get(
 publicRoutes.post(
   '/status/cancel',
   statusLimiter,
+  validate(statusQuery),
   c.postStatusCancel,
 );

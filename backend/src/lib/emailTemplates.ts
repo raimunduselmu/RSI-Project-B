@@ -41,6 +41,16 @@ export const loanDecision = (l: LoanMail, approved: boolean, reason: string | nu
     <p>Detail: <a href="${statusUrl}">${statusUrl}</a></p>`),
 });
 
+/** Peminjaman yang sudah disetujui dibatalkan oleh Sarpras (mis. ruangan dipakai kegiatan gereja) */
+export const loanCancelledByStaff = (l: LoanMail, reason: string, statusUrl: string) => ({
+  subject: `Peminjaman ${l.loan_code} dibatalkan oleh Sarpras`,
+  html: wrap('Peminjaman dibatalkan', `
+    <p>Halo ${esc(l.borrower_name)},</p>
+    <p>Mohon maaf, peminjaman <b>${l.loan_code}</b> (${esc(l.place)}, ${fmt(l.start_at)}) <b>DIBATALKAN</b> oleh Sarpras.</p>
+    <p><b>Alasan:</b> ${esc(reason)}</p>
+    <p>Anda dapat mengajukan peminjaman pada jadwal lain. Detail: <a href="${statusUrl}">${statusUrl}</a></p>`),
+});
+
 /** Email notifikasi untuk pengurus (FSD-2.21): salinan notifikasi aplikasi */
 export const officerNotice = (title: string, message: string, appUrl?: string) => ({
   subject: title,

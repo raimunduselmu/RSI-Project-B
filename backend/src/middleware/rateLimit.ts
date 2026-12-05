@@ -7,5 +7,8 @@ const handler = (_req: unknown, _res: unknown, next: (e: unknown) => void) => ne
 /** Formulir publik: peminjaman, pendaftaran, intensi, pastoral (5/jam/IP) */
 export const publicFormLimiter = rateLimit({ ...RATE_LIMIT.PUBLIC_FORM, standardHeaders: true, legacyHeaders: false, handler });
 
-/** Cek Status (10/jam/IP) */
+/** Pendaftaran kegiatan: lebih longgar karena banyak orang mendaftar dari satu Wi-Fi (30/jam/IP) */
+export const eventRegisterLimiter = rateLimit({ ...RATE_LIMIT.EVENT_REGISTER, standardHeaders: true, legacyHeaders: false, handler });
+
+/** Cek Status (30/jam/IP) */
 export const statusLimiter = rateLimit({ ...RATE_LIMIT.STATUS_CHECK, standardHeaders: true, legacyHeaders: false, handler });
