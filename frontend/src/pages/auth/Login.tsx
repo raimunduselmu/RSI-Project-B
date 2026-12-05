@@ -16,7 +16,7 @@ export default function Login() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   // Nomor WhatsApp Admin diambil dari Pengaturan Sistem (SCR-42), bukan ditulis di kode.
-  const { data: pub } = useFetch<{ wa_links?: { admin?: string | null } }>('/public/settings');
+  const { data: pub, loading: pubLoading } = useFetch<{ wa_links?: { admin?: string | null } }>('/public/settings');
   const adminWa = pub?.wa_links?.admin;
 
   const submit = async (e: FormEvent) => {
@@ -48,6 +48,9 @@ export default function Login() {
             <a href={adminWa} target="_blank" rel="noreferrer" className="rounded-md bg-emerald-400/15 px-1.5 py-0.5 font-mono text-[11px] text-emerald-600">
               wa.me
             </a>
+          ) : pubLoading ? (
+            // data nomor masih diambil: jangan tampilkan "belum diatur" dulu (menghindari kedipan teks)
+            <span className="inline-block h-3 w-12 animate-pulse rounded bg-slate-900/10 align-middle" aria-hidden />
           ) : (
             <span className="text-ink/50">(nomor belum diatur)</span>
           )}
