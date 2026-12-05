@@ -80,7 +80,10 @@ export async function seedDemoOrganization() {
       await pool.request().input('p', period.period_id).input('d', d.division).input('n', pos).input('l', leader).input('r', role).query(`
         DECLARE @div INT = (SELECT division_id FROM divisions WHERE period_id = @p AND division_name = @d);
         IF NOT EXISTS (SELECT 1 FROM positions WHERE division_id = @div AND position_name = @n)
-          INSERT INTO positions (division_id, position_name, is_leader, role_id) SELECT @div, @n, @l, (SELECT role_id FROM roles WHERE role_name = @r);`);
+          INSERT INTO positions (division_id, position_name, is_leader, role_id) SELECT @div, @n, @l, (SELECT role_id FROM roles WHERE role_name = @r);
+        ELSE
+          -- jabatan hasil RENAMES (mis. Bendahara → Kepala Divisi Keuangan) membawa status pimpinan & role lama
+          UPDATE positions SET is_leader = @l, role_id = (SELECT role_id FROM roles WHERE role_name = @r) WHERE division_id = @div AND position_name = @n;`);
     }
   }
 
