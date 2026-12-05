@@ -1,6 +1,7 @@
 // FSD-2.32 — Catat Persembahan & Donasi
 // TSD 3.2 — Validasi endpoint /donors dan /donations
 import { z } from 'zod';
+import { optionalPhone } from '../../lib/phone.js';
 
 const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Format tanggal harus YYYY-MM-DD')
   .refine((value) => {
@@ -32,7 +33,7 @@ export const listDonorsQuery = z.object({
 // FSD-2.32 AF-2: tambah donatur.
 export const createDonorSchema = z.object({
   donor_name: z.string().trim().min(1, 'Nama donatur wajib diisi').max(150),
-  phone: optionalText(20),
+  phone: optionalPhone,
   email: optionalEmail,
   consent_public: z.boolean().default(false),
 });
@@ -55,7 +56,7 @@ export const listDonationsQuery = z.object({
 
 const newDonorSchema = z.object({
   donor_name: z.string().trim().min(1).max(150),
-  phone: optionalText(20),
+  phone: optionalPhone,
   email: optionalEmail,
   consent_public: z.boolean().optional(),
 });

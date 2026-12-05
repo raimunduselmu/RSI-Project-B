@@ -190,7 +190,7 @@ export default function DonationPage() {
             <div className="space-y-3 rounded-xl border border-slate-900/[0.08] p-3">
               <Input label="Nama Donatur" required maxLength={150} value={newName} onChange={(e) => setNewName(e.target.value)} error={err('new_donor')} />
               <div className="grid grid-cols-2 gap-3">
-                <Input label="Telepon" maxLength={20} value={newPhone} onChange={(e) => setNewPhone(e.target.value)} />
+                <Input label="Telepon" inputMode="tel" placeholder="08xxxxxxxxxx" maxLength={20} value={newPhone} onChange={(e) => setNewPhone(e.target.value.replace(/[^\d+\s-]/g, ''))} />
                 <Input label="Email" type="email" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} />
               </div>
               <label className="flex items-start gap-3 text-sm text-ink/85">
