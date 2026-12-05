@@ -28,7 +28,7 @@ export function DashboardLayout({ children }: { children?: ReactNode }) {
   const groups = MENU_GROUPS.map((g) => ({ ...g, items: g.items.filter(allowed) })).filter((g) => g.items.length > 0);
   // menu aktif = item dengan route terpanjang yang cocok (mis. /assets/labels mengalahkan /assets)
   const matches = (to: string) => pathname === to || pathname.startsWith(to + '/');
-  const activeTo = [...MENU_TOP, ...groups.flatMap((g) => g.items)]
+  const activeTo = [...MENU_TOP.filter(allowed), ...groups.flatMap((g) => g.items)]
     .filter((m) => matches(m.to))
     .sort((a, b) => b.to.length - a.to.length)[0]?.to;
   const isActive = (to: string) => to === activeTo;
@@ -71,7 +71,7 @@ export function DashboardLayout({ children }: { children?: ReactNode }) {
 
       {/* saat diciutkan tidak di-scroll supaya tooltip tidak terpotong */}
       <nav className={cn('flex-1 space-y-1 px-3 pb-4', mini ? 'overflow-visible' : 'overflow-y-auto overflow-x-hidden')}>
-        {MENU_TOP.map((m) => (
+        {MENU_TOP.filter(allowed).map((m) => (
           <NavItem key={m.to} to={m.to} icon={m.icon} label={m.label} mini={mini} active={isActive(m.to)} />
         ))}
 
