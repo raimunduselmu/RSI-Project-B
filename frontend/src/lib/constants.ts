@@ -78,13 +78,6 @@ export const MENU_GROUPS: MenuGroup[] = [
         roles: ['Sarpras'],
       },
       {
-        label: 'Cetak Label',
-        to: '/assets/labels',
-        icon: 'tag',
-        scr: 'SCR-20',
-        roles: ['Sarpras'],
-      },
-      {
         label: 'Laporan Inventaris',
         to: '/reports',
         icon: 'chart',
@@ -111,12 +104,6 @@ export const MENU_GROUPS: MenuGroup[] = [
         scr: 'SCR-23',
       },
       {
-        label: 'Serah Terima',
-        to: '/handover',
-        icon: 'fork',
-        scr: 'SCR-24',
-      },
-      {
         label: 'Kepanitiaan Proker',
         to: '/committees',
         icon: 'userCheck',
@@ -134,13 +121,6 @@ export const MENU_GROUPS: MenuGroup[] = [
         to: '/liturgy/schedule',
         icon: 'book',
         scr: 'SCR-25',
-      },
-      {
-        label: 'Petugas Liturgi',
-        to: '/liturgy/assignments',
-        icon: 'userCheck',
-        scr: 'SCR-26',
-        roles: ['Liturgi', 'PHT', 'Pastor'],
       },
       {
         label: 'Kegiatan',

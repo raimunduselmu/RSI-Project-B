@@ -133,6 +133,14 @@ export default function OrganizationPage() {
 
   const [selectedMembers, setSelectedMembers] = useState<Record<number, string>>({});
 
+  // Umat yang sudah menjabat aktif tidak boleh ditempatkan lagi di jabatan lain
+  const busyMemberIds = new Set(
+    structure.divisions.flatMap((d) =>
+      d.positions.flatMap((p) => p.officers.filter((o) => o.is_active).map((o) => o.member_id)),
+    ),
+  );
+  const availableMembers = members.filter((m) => !busyMemberIds.has(m.member_id));
+
   const [copyFromPeriod, setCopyFromPeriod] = useState('');
 
   const selectedPeriod = periods.find(
@@ -795,8 +803,8 @@ export default function OrganizationPage() {
                                   }
                                   required
                                 >
-                                  <option value="">Pilih umat aktif</option>
-                                  {members.map((member) => (
+                                  <option value="">Pilih umat aktif (belum menjabat)</option>
+                                  {availableMembers.map((member) => (
                                     <option
                                       key={member.member_id}
                                       value={member.member_id}
@@ -809,7 +817,7 @@ export default function OrganizationPage() {
 
                                 <button
                                   className={buttonClass}
-                                  disabled={saving || members.length === 0}
+                                  disabled={saving || availableMembers.length === 0}
                                 >
                                   Tetapkan pengurus
                                 </button>

@@ -12,6 +12,11 @@ import { api, ApiError } from '@/lib/api';
 import { EVENT_TYPES, fromLocal, rentang, toLocal, typeLabel, type CommitteeMember, type EventDetail, type EventRow } from '@/lib/events';
 import { rupiah } from '@/lib/format';
 
+const COMMITTEE_ROLES = ['Ketua', 'Wakil Ketua', 'Sekretaris', 'Bendahara', 'Koordinator Seksi', 'Anggota'];
+const COMMITTEE_SECTIONS = ['Acara', 'Konsumsi', 'Perlengkapan', 'Dokumentasi', 'Publikasi & Humas', 'Liturgi & Musik', 'Keamanan', 'Dana Usaha'];
+// data lama yang nilainya di luar daftar tetap tampil agar tidak hilang saat disunting
+const withCurrent = (list: string[], cur?: string | null) => (cur && !list.includes(cur) ? [...list, cur] : list);
+
 const EMPTY = {
   event_name: '',
   event_type: 'ROHANI',
@@ -183,8 +188,13 @@ export default function EventList() {
                   {committee.map((m, i) => (
                     <div key={i} className="grid gap-2 sm:grid-cols-[2fr_1fr_1fr_1fr_auto]">
                       <input className="field py-1" placeholder="Nama" value={m.member_name} onChange={(e) => setCommittee((xs) => xs.map((x, k) => (k === i ? { ...x, member_name: e.target.value } : x)))} />
-                      <input className="field py-1" placeholder="Jabatan" value={m.committee_role} onChange={(e) => setCommittee((xs) => xs.map((x, k) => (k === i ? { ...x, committee_role: e.target.value } : x)))} />
-                      <input className="field py-1" placeholder="Seksi" value={m.section ?? ''} onChange={(e) => setCommittee((xs) => xs.map((x, k) => (k === i ? { ...x, section: e.target.value } : x)))} />
+                      <select className="field py-1" aria-label="Jabatan" value={m.committee_role} onChange={(e) => setCommittee((xs) => xs.map((x, k) => (k === i ? { ...x, committee_role: e.target.value } : x)))}>
+                        {withCurrent(COMMITTEE_ROLES, m.committee_role).map((o) => <option key={o} value={o}>{o}</option>)}
+                      </select>
+                      <select className="field py-1" aria-label="Seksi" value={m.section ?? ''} onChange={(e) => setCommittee((xs) => xs.map((x, k) => (k === i ? { ...x, section: e.target.value || null } : x)))}>
+                        <option value="">Seksi (tanpa)</option>
+                        {withCurrent(COMMITTEE_SECTIONS, m.section).map((o) => <option key={o} value={o}>{o}</option>)}
+                      </select>
                       <input className="field py-1" placeholder="Telepon" value={m.phone ?? ''} onChange={(e) => setCommittee((xs) => xs.map((x, k) => (k === i ? { ...x, phone: e.target.value } : x)))} />
                       <button type="button" className="text-xs text-rose-600 hover:underline" onClick={() => setCommittee((xs) => xs.filter((_, k) => k !== i))}>Hapus</button>
                     </div>

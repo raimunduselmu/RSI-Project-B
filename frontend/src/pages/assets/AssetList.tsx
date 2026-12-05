@@ -32,7 +32,6 @@ export default function AssetList() {
   const [category, setCategory] = useState('');
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
-  const [picked, setPicked] = useState<string[]>([]);
 
   useEffect(() => {
     const timeout = setTimeout(() => {
@@ -55,14 +54,6 @@ export default function AssetList() {
     })}`,
   );
 
-  const togglePicked = (code: string) => {
-    setPicked((current) =>
-      current.includes(code)
-        ? current.filter((item) => item !== code)
-        : [...current, code],
-    );
-  };
-
   return (
     <TablePage<AssetRow>
       code="SCR-05"
@@ -72,20 +63,6 @@ export default function AssetList() {
       actions={
         canEdit && (
           <>
-            <Button
-              type="button"
-              variant="secondary"
-              icon="printer"
-              disabled={picked.length === 0}
-              onClick={() =>
-                navigate('/assets/labels', {
-                  state: { codes: picked },
-                })
-              }
-            >
-              Cetak Label ({picked.length})
-            </Button>
-
             <Button
               type="button"
               icon="plus"
@@ -155,24 +132,6 @@ export default function AssetList() {
           : 'Belum ada aset yang cocok'
       }
       columns={[
-        ...(canEdit
-          ? [
-              {
-                header: '',
-                className: 'w-10',
-                cell: (asset: AssetRow) => (
-                  <input
-                    type="checkbox"
-                    className="check"
-                    checked={picked.includes(asset.asset_code)}
-                    onClick={(event) => event.stopPropagation()}
-                    onChange={() => togglePicked(asset.asset_code)}
-                  />
-                ),
-              },
-            ]
-          : []),
-
         {
           header: 'Kode Unik',
           cell: (asset) => (

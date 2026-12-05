@@ -28,7 +28,7 @@ import UserList from '@/pages/admin/UserList';
 import AssetList from '@/pages/assets/AssetList';
 import AssetForm from '@/pages/assets/AssetForm';
 import AssetDetail from '@/pages/assets/AssetDetail';
-import AssetLabels from '@/pages/assets/AssetLabels';
+// DISEMBUNYIKAN (fitur ditunda): import AssetLabels from '@/pages/assets/AssetLabels';
 import LoanList from '@/pages/loans/LoanList';
 import UsageReport from '@/pages/usage/UsageReport';
 import MaintenanceList from '@/pages/maintenance/MaintenanceList';
@@ -41,9 +41,9 @@ import AuditLog from '@/pages/admin/AuditLog';
 import MemberList from '@/pages/members/MemberList';
 import MemberDetail from '@/pages/members/MemberDetail';
 import OrganizationPage from '@/pages/organization/OrganizationPage';
-import HandoverPage from '@/pages/organization/HandoverPage';
+// DISEMBUNYIKAN (fitur ditunda): import HandoverPage from '@/pages/organization/HandoverPage';
 import LiturgySchedule from '@/pages/liturgy/LiturgySchedule';
-import LiturgyAssignments from '@/pages/liturgy/LiturgyAssignments';
+// DISEMBUNYIKAN (fitur ditunda): import LiturgyAssignments from '@/pages/liturgy/LiturgyAssignments';
 import EventList from '@/pages/events/EventList';
 import EventRegistrations from '@/pages/events/EventRegistrations';
 import EventLpj from '@/pages/events/EventLpj';
@@ -109,7 +109,7 @@ export default function App() {
           <Route element={<RoleRoute roles={['Sarpras']} />}>
             <Route path="/assets/create" element={<AssetForm />} /> {/* SCR-06 D */}
             <Route path="/assets/:id/edit" element={<AssetForm />} /> {/* SCR-06 D */}
-            <Route path="/assets/labels" element={<AssetLabels />} /> {/* SCR-20 E */}
+            {/* DISEMBUNYIKAN (fitur ditunda): <Route path="/assets/labels" element={<AssetLabels />} /> */}
             <Route path="/stocktake" element={<StocktakeList />} /> {/* SCR-14 A */}
           </Route>
           <Route element={<RoleRoute roles={['Sarpras', 'PHT']} />}>
@@ -123,11 +123,11 @@ export default function App() {
             <Route path="/members/:id/records" element={<MemberDetail />} /> {/* SCR-22 E */}
           </Route>
           <Route path="/admin/periods" element={<OrganizationPage />} /> {/* SCR-23 B */}
-          <Route path="/handover" element={<HandoverPage />} /> {/* SCR-24 E */}
+          {/* DISEMBUNYIKAN (fitur ditunda): <Route path="/handover" element={<HandoverPage />} /> */}
 
           {/* Liturgi & Kegiatan */}
           <Route element={<RoleRoute roles={['Liturgi', 'PHT', 'Pastor']} />}>
-            <Route path="/liturgy/assignments" element={<LiturgyAssignments />} /> {/* SCR-26 A */}
+            {/* DISEMBUNYIKAN (fitur ditunda): <Route path="/liturgy/assignments" element={<LiturgyAssignments />} /> */}
           </Route>
           <Route path="/events/:id/lpj" element={<EventLpj />} /> {/* SCR-29 E */}
 

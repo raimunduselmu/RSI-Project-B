@@ -366,18 +366,6 @@ export default function AssetDetail() {
           >
             Riwayat
           </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('dokumen')}
-            className={`border-b-2 px-4 py-3 text-sm font-medium ${
-              activeTab === 'dokumen'
-                ? 'border-brand-600 text-brand-700'
-                : 'border-transparent text-stone-500'
-            }`}
-          >
-            Dokumen
-          </button>
         </div>
 
         {activeTab === 'riwayat' && (
@@ -420,12 +408,6 @@ export default function AssetDetail() {
               </div>
             )}
           </div>
-        )}
-
-        {activeTab === 'dokumen' && (
-          <Alert tone="info">
-            Fitur dokumen aset belum tersedia pada backend.
-          </Alert>
         )}
       </section>
     </>
