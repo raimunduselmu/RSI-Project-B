@@ -45,6 +45,7 @@ export const MENU_GROUPS: MenuGroup[] = [
     icon: 'package',
     items: [
       { label: 'Aset', to: '/assets', icon: 'package', scr: 'SCR-05' },
+      { label: 'Kategori Aset', to: '/assets/categories', icon: 'tag', scr: 'SCR-05', roles: ['Sarpras'] },
       {
         label: 'Peminjaman',
         to: '/admin/loans',

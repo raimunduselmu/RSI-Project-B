@@ -28,6 +28,7 @@ import UserList from '@/pages/admin/UserList';
 import AssetList from '@/pages/assets/AssetList';
 import AssetForm from '@/pages/assets/AssetForm';
 import AssetDetail from '@/pages/assets/AssetDetail';
+import AssetCategories from '@/pages/assets/AssetCategories';
 // DISEMBUNYIKAN (fitur ditunda): import AssetLabels from '@/pages/assets/AssetLabels';
 import LoanList from '@/pages/loans/LoanList';
 import UsageReport from '@/pages/usage/UsageReport';
@@ -108,6 +109,7 @@ export default function App() {
           <Route path="/committees" element={<CommitteeList />} /> {/* SCR-17 B */}
           <Route element={<RoleRoute roles={['Sarpras']} />}>
             <Route path="/assets/create" element={<AssetForm />} /> {/* SCR-06 D */}
+            <Route path="/assets/categories" element={<AssetCategories />} /> {/* SCR-05 B */}
             <Route path="/assets/:id/edit" element={<AssetForm />} /> {/* SCR-06 D */}
             {/* DISEMBUNYIKAN (fitur ditunda): <Route path="/assets/labels" element={<AssetLabels />} /> */}
             <Route path="/stocktake" element={<StocktakeList />} /> {/* SCR-14 A */}
