@@ -1031,7 +1031,7 @@ export async function listNotificationLogs(
         nl.notification_id,
         nl.announcement_id,
         a.title AS announcement_title,
-        nl.recipient,
+        COALESCE(u.full_name, nl.recipient) AS recipient,
         nl.channel,
         nl.subject,
         nl.status,
@@ -1044,6 +1044,10 @@ export async function listNotificationLogs(
 
       LEFT JOIN dbo.announcements a
         ON a.announcement_id = nl.announcement_id
+
+      LEFT JOIN dbo.users u
+        ON nl.channel = 'APLIKASI'
+        AND nl.recipient = CONVERT(NVARCHAR(36), u.user_id)
 
       ${where}
 
