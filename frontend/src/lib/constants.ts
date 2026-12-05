@@ -26,7 +26,8 @@ export interface MenuGroup {
 
 /** Menu utama sesuai FSD v1.2 §3.1. */
 export const MENU_TOP: MenuItem[] = [
-  { label: 'Dashboard', to: '/dashboard', icon: 'home', scr: 'SCR-03' },
+  // Dashboard Sarpras hanya untuk Sarpras & PHT; pengurus lain memakai Dashboard Lintas Modul
+  { label: 'Dashboard Sarpras', to: '/dashboard', icon: 'home', scr: 'SCR-03', roles: ['Sarpras', 'PHT'] },
   {
     label: 'Dashboard Lintas Modul',
     to: '/dashboard/overview',

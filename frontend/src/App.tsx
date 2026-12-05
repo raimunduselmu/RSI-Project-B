@@ -1,6 +1,6 @@
 // Peta route = FSD v1.2 §3.1 Screen Inventory (SCR-00 s.d. SCR-43).
 // Huruf di komentar = template desain (A–K) yang dipakai layar tsb.
-import { Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import { PublicLayout } from '@/layouts/PublicLayout';
 import { DashboardLayout } from '@/layouts/DashboardLayout';
 import { ProtectedRoute } from '@/routes/ProtectedRoute';
@@ -23,6 +23,7 @@ import ChangePassword from '@/pages/auth/ChangePassword';
 // pengurus
 import Dashboard from '@/pages/dashboard/Dashboard';
 import Overview from '@/pages/dashboard/Overview';
+import { useAuth } from '@/context/AuthContext';
 import UserList from '@/pages/admin/UserList';
 import AssetList from '@/pages/assets/AssetList';
 import AssetForm from '@/pages/assets/AssetForm';
@@ -61,6 +62,12 @@ import SettingsPage from '@/pages/admin/SettingsPage';
 import NotFound from '@/pages/errors/NotFound';
 import Forbidden from '@/pages/errors/Forbidden';
 
+/** Dashboard Sarpras hanya untuk Sarpras/PHT; pengurus lain diarahkan ke Dashboard Lintas Modul. */
+function DashboardHome() {
+  const { hasRole } = useAuth();
+  return hasRole('Sarpras', 'PHT') ? <Dashboard /> : <Navigate to="/dashboard/overview" replace />;
+}
+
 export default function App() {
   return (
     <Routes>
@@ -87,7 +94,7 @@ export default function App() {
         <Route path="/password/change" element={<ChangePassword />} /> {/* SCR-02 K */}
 
         <Route element={<DashboardLayout />}>
-          <Route path="/dashboard" element={<Dashboard />} /> {/* SCR-03 F */}
+          <Route path="/dashboard" element={<DashboardHome />} /> {/* SCR-03 F */}
           <Route path="/dashboard/overview" element={<Overview />} /> {/* SCR-39 F */}
           <Route path="/notifications" element={<NotificationList />} /> {/* SCR-18 A */}
 
