@@ -1,6 +1,6 @@
 -- sp_handover_loan
 -- TSD 5.1 | FSD-2.12 | POST /loans/{id}/pickup — catat pengambilan & kondisi keluar
--- Hasil: SUCCESS | NOT_APPROVED | NOT_FOUND
+-- Hasil: SUCCESS | NOT_APPROVED | ASSET_UNAVAILABLE | NOT_FOUND
 CREATE OR ALTER PROCEDURE dbo.sp_handover_loan
   @loan_id  UNIQUEIDENTIFIER,
   @actor_id UNIQUEIDENTIFIER,
@@ -16,6 +16,9 @@ BEGIN
     SELECT @status = status, @code = loan_code FROM dbo.loan_requests WITH (UPDLOCK, ROWLOCK) WHERE loan_id = @loan_id;
     IF @status IS NULL BEGIN SET @result = N'NOT_FOUND'; ROLLBACK; RETURN; END;
     IF @status <> N'DISETUJUI' BEGIN SET @result = N'NOT_APPROVED'; ROLLBACK; RETURN; END;   -- ERR-LOAN-03
+    -- Aset yang belum kembali / sedang tidak tersedia tidak boleh diserahkan lagi (ERR-LOAN-02)
+    IF EXISTS (SELECT 1 FROM dbo.loan_items li JOIN dbo.assets a ON a.asset_id = li.asset_id WHERE li.loan_id = @loan_id AND a.status <> N'TERSEDIA')
+    BEGIN SET @result = N'ASSET_UNAVAILABLE'; ROLLBACK; RETURN; END;
 
     DECLARE @actor_name NVARCHAR(150) = ISNULL((SELECT full_name FROM dbo.users WHERE user_id = @actor_id), N'Sistem');
 

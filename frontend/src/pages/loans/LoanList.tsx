@@ -90,6 +90,7 @@ function LoanPanel({ code, canProcess, onChanged }: { code: string; canProcess: 
   const [busy, setBusy] = useState(false);
   const [cond, setCond] = useState<Record<string, string>>({});
   const [note, setNote] = useState('');
+  const [cancelReason, setCancelReason] = useState('');
 
   if (loading && !d) return <div className="flex justify-center p-10"><Spinner /></div>;
   if (error || !d) return <div className="p-5"><Alert tone="error">{error?.message ?? 'Gagal memuat'}</Alert></div>;
@@ -149,7 +150,7 @@ function LoanPanel({ code, canProcess, onChanged }: { code: string; canProcess: 
         )}
         {d.reject_reason && (
           <div className="mt-3">
-            <Alert tone="error" title="Alasan ditolak">
+            <Alert tone="error" title={d.status === 'DIBATALKAN' ? 'Alasan pembatalan' : 'Alasan ditolak'}>
               {d.reject_reason}
             </Alert>
           </div>
@@ -209,6 +210,26 @@ function LoanPanel({ code, canProcess, onChanged }: { code: string; canProcess: 
                 {d.request_type === 'RUANGAN' ? 'Kunci Dikembalikan' : 'Catat Pengembalian'}
               </Button>
             )}
+          </div>
+        </PanelSection>
+      )}
+
+      {canProcess && d.status === 'DISETUJUI' && (
+        <PanelSection title="Batalkan Peminjaman">
+          <div className="space-y-3">
+            <p className="text-xs text-ink/55">Gunakan bila ruangan/aset dibutuhkan mendadak. Peminjam diberi tahu lewat email beserta alasannya.</p>
+            <Textarea label="Alasan pembatalan" rows={2} placeholder="Wajib diisi, minimal 5 karakter" value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} />
+            <Button
+              variant="danger"
+              loading={busy}
+              onClick={() => {
+                if (cancelReason.trim().length < 5) return setMsg({ tone: 'error', text: 'Alasan pembatalan minimal 5 karakter.' });
+                if (!window.confirm(`Batalkan peminjaman ${d.loan_code}?`)) return;
+                void act('cancel', { reason: cancelReason.trim() }, 'Peminjaman dibatalkan. Email pemberitahuan dikirim.').then(() => setCancelReason(''));
+              }}
+            >
+              Batalkan Peminjaman
+            </Button>
           </div>
         </PanelSection>
       )}

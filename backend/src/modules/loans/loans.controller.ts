@@ -22,6 +22,9 @@ export const approve = asyncHandler(async (req, res) =>
 export const reject = asyncHandler(async (req, res) =>
   ok(res, await service.decide(req.params.id, false, req.body.reject_reason, req.user!, req.ip), 'Pengajuan ditolak. Email keputusan dikirim.'));
 
+export const cancel = asyncHandler(async (req, res) =>
+  ok(res, await service.cancelApproved(req.params.id, req.body.reason, req.user!, req.ip), 'Peminjaman dibatalkan. Email pemberitahuan dikirim.'));
+
 export const pickup = asyncHandler(async (req, res) =>
   ok(res, await service.pickup(req.params.id, req.body, req.user!, req.ip), 'Pengambilan dicatat'));
 

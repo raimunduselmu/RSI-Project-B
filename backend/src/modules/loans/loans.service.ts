@@ -1,10 +1,11 @@
 // FSD-2.10, 2.11, 2.12 — proses inti di stored procedure (TSD 5.1), baca data dengan query berparameter
 import { env } from '../../config/env.js';
 import { AppError, ValidationError } from '../../lib/AppError.js';
-import { loanDecision, loanSubmitted } from '../../lib/emailTemplates.js';
+import { loanCancelledByStaff, loanDecision, loanSubmitted } from '../../lib/emailTemplates.js';
 import type { ErrorCode } from '../../lib/errors.js';
 import { notifyRoles, sendEmailLogged } from '../../lib/notify.js';
 import { getSetting } from '../../lib/settings.js';
+import { writeAudit } from '../../lib/assetRef.js';
 import { callProcedure, query, sql } from '../../lib/sql.js';
 import { waLink } from '../../lib/waLink.js';
 import type { AuthUser } from '../../types/express.js';
@@ -153,11 +154,28 @@ export async function decide(key: string, approve: boolean, note: string | null,
       NOT_AUTHORIZED: ['ERR-WF-01'],
       REASON_REQUIRED: ['ERR-VAL-01', 'Alasan penolakan wajib diisi', { reject_reason: ['Wajib diisi saat menolak'] }],
       TIME_CONFLICT: ['ERR-LOAN-01'],
+      EXPIRED: ['ERR-VAL-04', 'Waktu peminjaman sudah lewat. Tolak pengajuan ini'],
     });
   }
   const m = await mailData(loanId);
   await sendEmailLogged({ to: m.borrower_email, ...loanDecision(m, approve, approve ? null : note, statusUrl()) });
   return { loan_id: loanId, status: approve ? 'DISETUJUI' : 'DITOLAK' };
+}
+
+/* ---------------- Pembatalan oleh Sarpras (peminjaman DISETUJUI) ---------------- */
+export async function cancelApproved(key: string, reason: string, user: AuthUser, ip?: string) {
+  const loanId = await resolveId(key);
+  const updated = await query<{ loan_id: string }>(
+    `UPDATE loan_requests SET status = N'DIBATALKAN', reject_reason = @reason, reviewed_by = @uid, reviewed_at = SYSUTCDATETIME()
+     OUTPUT inserted.loan_id
+     WHERE loan_id = @id AND status = N'DISETUJUI'`,
+    { reason, uid: user.id, id: loanId },
+  );
+  if (updated.length === 0) throw new AppError('ERR-LOAN-03', 'Hanya peminjaman berstatus DISETUJUI yang dapat dibatalkan oleh Sarpras');
+  await writeAudit({ userId: user.id, username: user.username, action: 'UPDATE', resourceType: 'loan_requests', resourceId: loanId, detail: { status: 'DIBATALKAN', alasan: reason, status_sebelumnya: 'DISETUJUI' }, ip: ip ?? null });
+  const m = await mailData(loanId);
+  await sendEmailLogged({ to: m.borrower_email, ...loanCancelledByStaff(m, reason, statusUrl()) });
+  return { loan_id: loanId, status: 'DIBATALKAN' };
 }
 
 /* ---------------- Pengambilan & pengembalian (FSD-2.12) ---------------- */
@@ -179,6 +197,7 @@ export async function pickup(key: string, input: PickupInput, user: AuthUser, ip
     fail(output.result, {
       NOT_FOUND: ['ERR-DATA-01', 'Pengajuan tidak ditemukan'],
       NOT_APPROVED: ['ERR-LOAN-03', 'Pengajuan belum disetujui atau sudah diambil'],
+      ASSET_UNAVAILABLE: ['ERR-LOAN-02', 'Ada aset yang belum kembali atau sedang tidak tersedia (dipinjam/pemeliharaan/hilang)'],
     });
   }
   return { loan_id: loanId, status: 'DIAMBIL' };

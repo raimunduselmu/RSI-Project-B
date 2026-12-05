@@ -5,7 +5,7 @@ import { publicFormLimiter } from '../../middleware/rateLimit.js';
 import { requireRole } from '../../middleware/requireRole.js';
 import { validate } from '../../middleware/validate.js';
 import * as c from './loans.controller.js';
-import { approveSchema, createLoanSchema, listLoanQuery, loanKeyParam, pickupSchema, rejectSchema, returnSchema } from './loans.schema.js';
+import { approveSchema, cancelSchema, createLoanSchema, listLoanQuery, loanKeyParam, pickupSchema, rejectSchema, returnSchema } from './loans.schema.js';
 
 export const loansRoutes = Router();
 const authed = [requireAuth, enforcePasswordChange];
@@ -17,5 +17,6 @@ loansRoutes.get('/', ...authed, requireRole('Sarpras', 'PHT'), validate(listLoan
 loansRoutes.get('/:id', ...authed, requireRole('Sarpras', 'PHT'), key, c.get); // FSD-2.11
 loansRoutes.post('/:id/approve', ...sarpras, key, validate(approveSchema), c.approve); // FSD-2.11
 loansRoutes.post('/:id/reject', ...sarpras, key, validate(rejectSchema), c.reject); // FSD-2.11
+loansRoutes.post('/:id/cancel', ...sarpras, key, validate(cancelSchema), c.cancel); // Sarpras membatalkan peminjaman DISETUJUI (alasan wajib)
 loansRoutes.post('/:id/pickup', ...sarpras, key, validate(pickupSchema), c.pickup); // FSD-2.12
 loansRoutes.post('/:id/return', ...sarpras, key, validate(returnSchema), c.returnLoan); // FSD-2.12

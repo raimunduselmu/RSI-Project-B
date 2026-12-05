@@ -45,6 +45,7 @@ export const listLoanQuery = z.object({
 /** :id boleh UUID atau kode lacak (PJM-201126-004) */
 export const loanKeyParam = z.object({ id: z.string().trim().min(3).max(50) });
 
+export const cancelSchema = z.object({ reason: z.string().trim().min(5, 'Alasan minimal 5 karakter').max(500) });
 export const approveSchema = z.object({ note: optText(500) });
 export const rejectSchema = z.object({ reject_reason: z.string().trim().min(5, 'Alasan minimal 5 karakter').max(500) }); // BR-25
 
