@@ -178,6 +178,16 @@ export default function CashPage() {
       return;
     }
 
+    if (!proof) {
+      setError('Bukti transaksi wajib dilampirkan.');
+      return;
+    }
+
+    if (proof.size > 5 * 1024 * 1024) {
+      setError('Ukuran bukti maksimal 5 MB.');
+      return;
+    }
+
     if (transactionType === 'MASUK' && budgetId) {
       setError(
         'Pos anggaran hanya boleh digunakan untuk transaksi kas keluar.',
@@ -444,11 +454,12 @@ export default function CashPage() {
 
             <div>
               <label className="mb-1 block text-sm font-medium">
-                Bukti Transaksi (opsional)
+                Bukti Transaksi <span className="text-rose-600">*</span>
               </label>
 
               <input
                 type="file"
+                required
                 accept="image/*,.pdf"
                 onChange={(event) =>
                   setProof(event.target.files?.[0] ?? null)
