@@ -18,7 +18,7 @@ financeRoutes.get('/cash-transactions/:id', ...view, validate(idParam, 'params')
 financeRoutes.get('/cash-transactions/:id/proof', ...view, validate(idParam, 'params'), c.getCashTransactionsByIdProof); // FSD-2.32
 financeRoutes.post('/cash-transactions/:id/approve', ...authed, requireRole('PHT'), validate(idParam, 'params'), c.postCashTransactionsByIdApprove); // FSD-2.33 AF-1
 financeRoutes.post('/cash-transactions/:id/reject', ...authed, requireRole('PHT'), validate(idParam, 'params'), validate(rejectCashSchema), c.postCashTransactionsByIdReject); // FSD-2.33 AF-1
-financeRoutes.get('/loan-options', ...view, c.getLoanOptions); // dropdown kode pengajuan (FSD-2.34)
+financeRoutes.get('/loan-options', ...authed, requireRole('Bendahara', 'PHT', 'Sarpras'), c.getLoanOptions); // dropdown kode pengajuan (FSD-2.34)
 financeRoutes.get('/budgets', ...view, validate(listBudgetQuery, 'query'), c.getBudgets); // FSD-2.33
 financeRoutes.post('/budgets', ...authed, requireRole('Bendahara'), validate(createBudgetSchema), c.postBudgets); // FSD-2.33
 financeRoutes.patch('/budgets/:id', ...authed, requireRole('Bendahara'), validate(budgetIdParam, 'params'), validate(updateBudgetSchema), c.patchBudgetsById); // FSD-2.33

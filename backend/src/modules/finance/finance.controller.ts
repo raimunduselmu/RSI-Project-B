@@ -21,7 +21,7 @@ export const postCashTransactions = asyncHandler(async (req, res) => {
   created(res, row, row.status === 'MENUNGGU_PERSETUJUAN' ? 'Melebihi anggaran: menunggu persetujuan PHT' : 'Transaksi kas tercatat');
 });
 
-/** GET /loan-options  —  Pilihan kode pengajuan peminjaman untuk form pembayaran (Bendahara/PHT) */
+/** GET /loan-options  —  Pilihan kode pengajuan peminjaman untuk form pembayaran (Bendahara/PHT/Sarpras) */
 export const getLoanOptions = asyncHandler(async (_req, res) => ok(res, await service.listLoanOptions()));
 
 /** GET /cash-transactions/:id */

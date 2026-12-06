@@ -99,12 +99,12 @@ export async function listCash(q: ListCashQuery, page: number, perPage: number) 
   return { rows: rows.map(mapCash), total };
 }
 
-/** Daftar pengajuan peminjaman (bukan ditolak/dibatalkan) untuk dropdown Pembayaran Peminjaman. */
+/** Daftar pengajuan peminjaman yang sudah disetujui sampai selesai, untuk dropdown Pembayaran Peminjaman. */
 export async function listLoanOptions() {
   return query<{ loan_code: string; borrower_name: string; status: string }>(
     `SELECT TOP 200 loan_code, borrower_name, status
      FROM loan_requests
-     WHERE status NOT IN ('DITOLAK', 'DIBATALKAN')
+     WHERE status IN ('DISETUJUI', 'DIAMBIL', 'SELESAI')
      ORDER BY created_at DESC`,
   );
 }
