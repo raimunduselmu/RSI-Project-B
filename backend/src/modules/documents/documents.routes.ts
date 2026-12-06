@@ -39,7 +39,6 @@ const authed = [
     'PHT',
     'Liturgi',
     'Bendahara',
-    'Pastor',
   ),
 ];
 

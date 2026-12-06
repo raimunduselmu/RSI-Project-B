@@ -37,12 +37,12 @@ const authed = [
 // Admin otomatis diizinkan oleh requireRole.
 const announcementManagers = [
   ...authed,
-  requireRole('Sarpras', 'PHT', 'Liturgi', 'Pastor'),
+  requireRole('Sarpras', 'PHT', 'Liturgi'),
 ];
 
 const templateReaders = [
   ...authed,
-  requireRole('Sarpras', 'PHT', 'Liturgi', 'Pastor'),
+  requireRole('Sarpras', 'PHT', 'Liturgi'),
 ];
 
 const logReaders = [
