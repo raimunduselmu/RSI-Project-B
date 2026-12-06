@@ -4,8 +4,8 @@
  *
  * RBAC:
  * Admin  : akses baca.
- * Sarpras: akses baca.
  * PHT    : akses baca.
+ * Peran lain (termasuk Sarpras) tidak boleh melihat audit log.
  *
  * Admin selalu lolos requireRole sesuai implementasi
  * middleware proyek.
@@ -34,12 +34,12 @@ export const auditRoutes = Router();
  * Autentikasi wajib dan password harus sudah diperbarui.
  *
  * Admin lolos otomatis dari requireRole.
- * Sarpras dan PHT diberi akses baca sesuai FSD/TSD.
+ * PHT diberi akses baca untuk pengawasan.
  */
 const authed = [
   requireAuth,
   enforcePasswordChange,
-  requireRole('Sarpras', 'PHT'),
+  requireRole('PHT'),
 ];
 
 // ==================================================

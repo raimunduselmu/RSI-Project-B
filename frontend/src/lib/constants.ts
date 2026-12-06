@@ -238,7 +238,7 @@ export const MENU_GROUPS: MenuGroup[] = [
         to: '/admin/audit-logs',
         icon: 'history',
         scr: 'SCR-19',
-        roles: ['Sarpras', 'PHT'],
+        roles: ['PHT'],
       },
       {
         label: 'Pengaturan',

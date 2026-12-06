@@ -116,6 +116,8 @@ export default function App() {
           </Route>
           <Route element={<RoleRoute roles={['Sarpras', 'PHT']} />}>
             <Route path="/admin/loans" element={<LoanList />} /> {/* SCR-10 C */}
+          </Route>
+          <Route element={<RoleRoute roles={['PHT']} />}>
             <Route path="/admin/audit-logs" element={<AuditLog />} /> {/* SCR-19 C */}
           </Route>
 
