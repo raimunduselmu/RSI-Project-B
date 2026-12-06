@@ -29,6 +29,18 @@ export interface AssetRow {
   has_photo: number;
 }
 
+/** Satu baris = satu jenis barang (nama + kategori + lokasi) dengan jumlah unitnya */
+export interface AssetGroup {
+  asset_name: string;
+  category_id: number;
+  category_name: string;
+  location_text: string;
+  total: number;
+  tersedia: number;
+  terpakai: number;
+  first_code: string;
+}
+
 export interface AssetFull extends AssetRow {
   source_type?: string;
   donor_name?: string | null;

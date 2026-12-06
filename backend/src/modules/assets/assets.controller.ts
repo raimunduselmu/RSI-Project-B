@@ -14,6 +14,12 @@ export const list = asyncHandler(async (req, res) => {
   paginated(res, rows, page, perPage, total);
 });
 
+export const listGroups = asyncHandler(async (req, res) => {
+  const { page, perPage } = getPagination(req);
+  const { rows, total } = await service.listGroups(req.query as unknown as ListAssetQuery, !!req.user, page, perPage);
+  paginated(res, rows, page, perPage, total);
+});
+
 export const get = asyncHandler(async (req, res) => ok(res, await service.get(req.params.id, !!req.user)));
 
 export const codePreview = asyncHandler(async (req, res) => ok(res, await service.previewCode(Number(req.query.category_id))));
