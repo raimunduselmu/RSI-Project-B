@@ -23,3 +23,4 @@ financeRoutes.get('/budgets', ...view, validate(listBudgetQuery, 'query'), c.get
 financeRoutes.post('/budgets', ...authed, requireRole('Bendahara'), validate(createBudgetSchema), c.postBudgets); // FSD-2.33
 financeRoutes.patch('/budgets/:id', ...authed, requireRole('Bendahara'), validate(budgetIdParam, 'params'), validate(updateBudgetSchema), c.patchBudgetsById); // FSD-2.33
 financeRoutes.get('/reports', ...view, validate(reportQuery, 'query'), c.getReports); // FSD-2.34
+financeRoutes.get('/reports/export', ...view, validate(reportQuery, 'query'), c.getReportsExport); // FSD-2.34 ekspor XLSX

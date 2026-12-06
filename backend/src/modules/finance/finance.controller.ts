@@ -21,6 +21,15 @@ export const postCashTransactions = asyncHandler(async (req, res) => {
   created(res, row, row.status === 'MENUNGGU_PERSETUJUAN' ? 'Melebihi anggaran: menunggu persetujuan PHT' : 'Transaksi kas tercatat');
 });
 
+/** GET /reports/export  —  Unduh laporan keuangan (XLSX) */
+export const getReportsExport = asyncHandler(async (req, res) => {
+  const pid = req.query.period_id ? Number(req.query.period_id) : undefined;
+  const f = await service.exportReport(pid, req.user!, req.ip);
+  res.setHeader('Content-Type', f.mime);
+  res.setHeader('Content-Disposition', `attachment; filename="${f.filename}"`);
+  res.send(f.file);
+});
+
 /** GET /loan-options  —  Pilihan kode pengajuan peminjaman untuk form pembayaran (Bendahara/PHT/Sarpras) */
 export const getLoanOptions = asyncHandler(async (_req, res) => ok(res, await service.listLoanOptions()));
 

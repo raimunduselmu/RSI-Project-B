@@ -9,6 +9,8 @@ import { todayWib } from '../../lib/time.js';
 import type { AuthUser } from '../../types/express.js';
 import type { CreateBudgetInput, CreateCashInput, ListCashQuery, UpdateBudgetInput } from './finance.schema.js';
 import { rupiah } from '../../lib/format.js';
+import { writeAudit } from '../../lib/assetRef.js';
+import { buildXlsx } from '../../lib/xlsx.js';
 
 const ymd = (v: unknown) => (v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
 
@@ -244,4 +246,91 @@ export async function report(periodId?: number) {
     anggaran: budgets,
     menunggu_persetujuan: pending.c,
   };
+}
+
+/** Ekspor laporan keuangan satu periode ke Excel (ringkasan, per bulan, per kategori, anggaran, rincian transaksi). Tercatat di audit log. */
+export async function exportReport(periodId: number | undefined, user: AuthUser, ip?: string) {
+  const r = await report(periodId);
+  const pid = r.period.period_id;
+  const trx = await query<Record<string, unknown>>(
+    `SELECT c.transaction_date, c.transaction_type, c.category, c.description, c.amount, c.status, b.pos_name, u.full_name AS created_by_name
+     FROM cash_transactions c
+     LEFT JOIN budgets b ON b.budget_id = c.budget_id
+     LEFT JOIN users u ON u.user_id = c.created_by
+     WHERE c.period_id = @p
+     ORDER BY c.transaction_date, c.created_at`,
+    { p: pid },
+  );
+  const rp = '"Rp" #,##0';
+  const file = await buildXlsx(
+    [
+      {
+        name: 'Ringkasan',
+        columns: [{ header: 'Keterangan', key: 'k', width: 30 }, { header: 'Nilai', key: 'v', width: 22, numFmt: rp }],
+        rows: [
+          { k: 'Total pemasukan', v: r.ringkasan.total_masuk },
+          { k: 'Total pengeluaran', v: r.ringkasan.total_keluar },
+          { k: 'Saldo', v: r.ringkasan.saldo },
+          { k: 'Transaksi menunggu persetujuan (jumlah)', v: Number(r.menunggu_persetujuan) },
+        ],
+      },
+      {
+        name: 'Per Bulan',
+        columns: [
+          { header: 'Bulan', key: 'bulan', width: 12 },
+          { header: 'Masuk', key: 'masuk', numFmt: rp },
+          { header: 'Keluar', key: 'keluar', numFmt: rp },
+          { header: 'Saldo Akhir', key: 'saldo_akhir', numFmt: rp },
+        ],
+        rows: r.per_bulan,
+      },
+      {
+        name: 'Per Kategori',
+        columns: [
+          { header: 'Jenis', key: 'transaction_type', width: 10 },
+          { header: 'Kategori', key: 'category', width: 28 },
+          { header: 'Jumlah Transaksi', key: 'jumlah', width: 16 },
+          { header: 'Total', key: 'total', numFmt: rp },
+        ],
+        rows: r.per_kategori as Record<string, unknown>[],
+      },
+      {
+        name: 'Anggaran',
+        columns: [
+          { header: 'Pos', key: 'pos_name', width: 28 },
+          { header: 'Rencana', key: 'planned_amount', numFmt: rp },
+          { header: 'Terpakai', key: 'spent_amount', numFmt: rp },
+          { header: 'Sisa', key: 'remaining', numFmt: rp },
+          { header: 'Terpakai (%)', key: 'used_percent', width: 12 },
+        ],
+        rows: r.anggaran as Record<string, unknown>[],
+      },
+      {
+        name: 'Rincian Transaksi',
+        columns: [
+          { header: 'Tanggal', key: 'transaction_date', width: 12, numFmt: 'dd/mm/yyyy' },
+          { header: 'Jenis', key: 'transaction_type', width: 10 },
+          { header: 'Kategori', key: 'category', width: 24 },
+          { header: 'Keterangan', key: 'description', width: 40 },
+          { header: 'Pos Anggaran', key: 'pos_name', width: 20 },
+          { header: 'Nominal', key: 'amount', numFmt: rp },
+          { header: 'Status', key: 'status', width: 22 },
+          { header: 'Dicatat oleh', key: 'created_by_name', width: 22 },
+        ],
+        rows: trx.map((t) => ({ ...t, amount: Number(t.amount) })),
+      },
+    ],
+    { title: `Laporan Keuangan ${r.period.period_name}` },
+  );
+  await writeAudit({
+    userId: user.id,
+    username: user.username,
+    action: 'DATA_EXPORTED',
+    resourceType: 'cash_transactions',
+    resourceId: String(pid),
+    detail: { laporan: 'KEUANGAN', periode: r.period.period_name, format: 'XLSX' },
+    ip,
+  });
+  const safe = r.period.period_name.replace(/[^\w-]+/g, '-');
+  return { file, filename: `laporan-keuangan-${safe}.xlsx`, mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };
 }
