@@ -27,6 +27,7 @@ const LABELS: Record<string, string> = {
   WA_BENDAHARA: 'Nomor WhatsApp Bendahara',
   WA_SARPRAS: 'Nomor WhatsApp Sarpras',
   WA_TEMPLATE_KAS_CASH: 'Templat Pesan WhatsApp Pembayaran Kas',
+  WA_TEMPLATE_SARPRAS_LOAN: 'Templat Pesan WhatsApp Tanya Peminjaman (ke Sarpras)',
 };
 
 export default function SettingsPage() {
@@ -270,7 +271,7 @@ export default function SettingsPage() {
                       maxLength={1000}
                       value={values[setting.key] ?? ''}
                       disabled={!setting.editable}
-                      hint="Placeholder yang didukung: {nama}, {bulan}, {kode}, {total}, {tanggal}"
+                      hint="Placeholder: {nama}, {bulan}, {kode}, {total}, {tanggal}. Tulis \n untuk baris baru."
                       onChange={(event) =>
                         updateValue(setting.key, event.target.value)
                       }

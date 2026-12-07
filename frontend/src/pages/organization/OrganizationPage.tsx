@@ -63,12 +63,13 @@ interface Member {
   status: string;
 }
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- fitur disembunyikan (ditunda)
 const ROLES = ['Sarpras', 'PHT', 'Liturgi', 'Bendahara'];
 
 // Jabatan disederhanakan jadi dua pilihan per divisi. Pengurus Harian: Ketua / Wakil Ketua; divisi lain: Kepala Divisi / Staff.
-const isPht = (d: { role_name: string | null }) => d.role_name === 'PHT';
-const leaderLabel = (d: { role_name: string | null }) => (isPht(d) ? 'Ketua' : 'Kepala Divisi');
-const staffLabel = (d: { role_name: string | null }) => (isPht(d) ? 'Wakil Ketua' : 'Staff');
+const isPht = (d: { role_name: string | null; division_name?: string }) => d.role_name === 'PHT' || /^(pht|pengurus harian)/i.test((d.division_name ?? '').trim());
+const leaderLabel = (d: { role_name: string | null; division_name?: string }) => (isPht(d) ? 'Ketua' : 'Kepala Divisi');
+const staffLabel = (d: { role_name: string | null; division_name?: string }) => (isPht(d) ? 'Wakil Ketua' : 'Staff');
 const positionNameFor = (d: { role_name: string | null; division_name: string }, leader: boolean) =>
   isPht(d) ? (leader ? 'Ketua' : 'Wakil Ketua') : `${leader ? 'Kepala Divisi' : 'Staff'} ${d.division_name}`;
 
@@ -124,6 +125,10 @@ export default function OrganizationPage() {
   const [periodName, setPeriodName] = useState('');
   const [periodStart, setPeriodStart] = useState('');
   const [periodEnd, setPeriodEnd] = useState('');
+  /** mode membuat periode baru (setelah periode lama diarsipkan) */
+  const [creating, setCreating] = useState(false);
+  /** pengurus yang sedang diubah keterangan masa jabatannya */
+  const [editingOfficer, setEditingOfficer] = useState<{ id: string; end: string } | null>(null);
 
   const [divisionName, setDivisionName] = useState('');
   const [divisionDescription, setDivisionDescription] = useState('');
@@ -136,7 +141,7 @@ export default function OrganizationPage() {
   // Umat yang sudah menjabat aktif tidak boleh ditempatkan lagi di jabatan lain
   const busyMemberIds = new Set(
     structure.divisions.flatMap((d) =>
-      d.positions.flatMap((p) => p.officers.filter((o) => o.is_active).map((o) => o.member_id)),
+      d.positions.flatMap((p) => p.officers.filter((o) => o.is_active !== false).map((o) => o.member_id)),
     ),
   );
   const availableMembers = members.filter((m) => !busyMemberIds.has(m.member_id));
@@ -285,18 +290,20 @@ export default function OrganizationPage() {
     }
 
     await runAction(async () => {
-      if (selectedPeriod && selectedPeriod.status === 'AKTIF') {
+      if (!creating && selectedPeriod && selectedPeriod.status === 'AKTIF') {
         await api.patch(`/periods/${selectedPeriod.period_id}`, {
           period_name: periodName.trim(),
           start_date: periodStart,
           end_date: periodEnd,
         });
       } else {
-        await api.post('/periods', {
+        const made = await api.post<{ period_id: number }>('/periods', {
           period_name: periodName.trim(),
           start_date: periodStart,
           end_date: periodEnd,
         });
+        setCreating(false);
+        if (made?.period_id) setSelectedPeriodId(String(made.period_id));
       }
     }, 'Data periode berhasil disimpan.');
   }
@@ -314,7 +321,11 @@ export default function OrganizationPage() {
   }
 
   useEffect(() => {
-    if (selectedPeriod) {
+    if (creating) {
+      setPeriodName('');
+      setPeriodStart('');
+      setPeriodEnd('');
+    } else if (selectedPeriod) {
       setPeriodName(selectedPeriod.period_name);
       setPeriodStart(dateValue(selectedPeriod.start_date));
       setPeriodEnd(dateValue(selectedPeriod.end_date));
@@ -323,7 +334,7 @@ export default function OrganizationPage() {
       setPeriodStart('');
       setPeriodEnd('');
     }
-  }, [selectedPeriodId, periods, selectedPeriod]);
+  }, [selectedPeriodId, periods, selectedPeriod, creating]);
 
   async function archivePeriod() {
     if (!selectedPeriod) return;
@@ -387,22 +398,10 @@ export default function OrganizationPage() {
     );
     if (description === null) return;
 
-    const role = window.prompt(
-      `Role divisi (${ROLES.join(', ')}, atau kosong):`,
-      division.role_name ?? '',
-    );
-    if (role === null) return;
-
-    if (role && !ROLES.includes(role)) {
-      setError('Role divisi tidak valid.');
-      return;
-    }
-
     await runAction(async () => {
       await api.patch(`/divisions/${division.division_id}`, {
         division_name: name.trim(),
         description: description || null,
-        role_name: role || null,
       });
     }, 'Divisi berhasil diperbarui.');
   }
@@ -456,6 +455,7 @@ export default function OrganizationPage() {
     }, 'Pengurus berhasil ditetapkan.');
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- fitur disembunyikan (ditunda)
   async function endOfficer(officer: OfficerAssignment) {
     if (!window.confirm(
       `Akhiri jabatan ${officer.full_name} sebagai ${officer.position_name}?`,
@@ -466,6 +466,30 @@ export default function OrganizationPage() {
         end_date: today(),
       });
     }, 'Masa jabatan berhasil diakhiri.');
+  }
+
+  async function saveOfficerEnd(officer: OfficerAssignment) {
+    if (!editingOfficer) return;
+    const end = editingOfficer.end;
+    if (end && end < today() && !window.confirm(
+      `Tandai ${officer.full_name} sudah selesai menjabat sebagai ${officer.position_name} (terakhir ${end})? Role dari jabatan ini akan dicabut.`,
+    )) return;
+
+    await runAction(async () => {
+      await api.patch(`/officers/${officer.officer_id}`, { end_date: end || null });
+      setEditingOfficer(null);
+    }, end ? 'Keterangan masa jabatan disimpan.' : 'Tanggal selesai dikosongkan.');
+  }
+
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- fitur disembunyikan (ditunda)
+  async function cancelOfficer(officer: OfficerAssignment) {
+    if (!window.confirm(
+      `Batalkan penetapan ${officer.full_name} sebagai ${officer.position_name}? Gunakan ini jika salah memilih orang; jabatan akan kosong kembali dan Anda bisa memilih orang yang benar.`,
+    )) return;
+
+    await runAction(async () => {
+      await api.patch(`/officers/${officer.officer_id}`, { cancel: true });
+    }, 'Penetapan dibatalkan. Silakan pilih pengurus yang benar.');
   }
 
   if (loading) {
@@ -481,7 +505,7 @@ export default function OrganizationPage() {
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-ember-700">
-            SCR-23 · Kepengurusan
+            Kepengurusan
           </p>
           <h1 className="mt-1 text-2xl font-bold text-stone-900">
             Periode, Divisi & Jabatan
@@ -557,7 +581,7 @@ export default function OrganizationPage() {
                 placeholder="2026/2027"
                 pattern="[0-9]{4}/[0-9]{4}"
                 required
-                disabled={!!selectedPeriod && !isEditable}
+                disabled={!creating && !!selectedPeriod && !isEditable}
               />
             </div>
 
@@ -571,7 +595,7 @@ export default function OrganizationPage() {
                 value={periodStart}
                 onChange={(event) => setPeriodStart(event.target.value)}
                 required
-                disabled={!!selectedPeriod && !isEditable}
+                disabled={!creating && !!selectedPeriod && !isEditable}
               />
             </div>
 
@@ -586,7 +610,7 @@ export default function OrganizationPage() {
                 onChange={(event) => setPeriodEnd(event.target.value)}
                 min={periodStart || undefined}
                 required
-                disabled={!!selectedPeriod && !isEditable}
+                disabled={!creating && !!selectedPeriod && !isEditable}
               />
             </div>
           </div>
@@ -595,12 +619,24 @@ export default function OrganizationPage() {
             <button
               type="submit"
               className={buttonClass}
-              disabled={saving || (!!selectedPeriod && !isEditable)}
+              disabled={saving || (!creating && !!selectedPeriod && !isEditable)}
             >
-              {selectedPeriod ? 'Simpan perubahan periode' : 'Buat periode'}
+              {selectedPeriod && !creating ? 'Simpan perubahan periode' : 'Buat periode'}
             </button>
 
-            {isEditable && (
+            {!creating && !periods.some((p) => p.status === 'AKTIF') && (
+              <button type="button" className={secondaryButtonClass} onClick={() => setCreating(true)} disabled={saving}>
+                + Periode baru
+              </button>
+            )}
+
+            {creating && (
+              <button type="button" className={secondaryButtonClass} onClick={() => setCreating(false)} disabled={saving}>
+                Batal
+              </button>
+            )}
+
+            {isEditable && !creating && (
               <button
                 type="button"
                 className="rounded-lg border border-red-300 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50"
@@ -669,17 +705,7 @@ export default function OrganizationPage() {
                 disabled={!isEditable}
               />
 
-              <select
-                className={inputClass}
-                value={divisionRole}
-                onChange={(event) => setDivisionRole(event.target.value)}
-                disabled={!isEditable}
-              >
-                <option value="">Tanpa role khusus</option>
-                {ROLES.map((role) => (
-                  <option key={role} value={role}>{role}</option>
-                ))}
-              </select>
+              {/* DISEMBUNYIKAN: pilihan role khusus divisi (role diatur di modul Manajemen Pengguna) */}
 
               <button className={buttonClass} disabled={saving || !isEditable}>
                 Tambah divisi
@@ -706,7 +732,6 @@ export default function OrganizationPage() {
                         </h3>
                         <p className="text-xs text-stone-500">
                           {division.description || 'Tidak ada deskripsi'}
-                          {division.role_name ? ` · Role: ${division.role_name}` : ''}
                         </p>
                       </div>
 
@@ -724,7 +749,8 @@ export default function OrganizationPage() {
 
                     <div className="mt-4 space-y-3">
                       {division.positions.map((position) => {
-                        const assigned = position.officers ?? [];
+                        // penetapan yang dibatalkan (end_date < start_date) tidak ditampilkan
+                        const assigned = (position.officers ?? []).filter((o) => !o.end_date || o.end_date >= o.start_date);
 
                         return (
                           <div
@@ -734,15 +760,12 @@ export default function OrganizationPage() {
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <div>
                                 <p className="text-sm font-semibold text-stone-800">
-                                  {position.position_name}
+                                  {isPht(division) ? (position.is_leader ? 'Ketua' : 'Wakil Ketua') : position.position_name}
                                   {position.is_leader && (
                                     <span className="ml-2 rounded bg-amber-100 px-2 py-1 text-xs text-amber-800">
                                       {leaderLabel(division)}
                                     </span>
                                   )}
-                                </p>
-                                <p className="text-xs text-stone-500">
-                                  Role: {position.role_name || division.role_name || 'Tidak ada'}
                                 </p>
                               </div>
                             </div>
@@ -766,15 +789,38 @@ export default function OrganizationPage() {
                                       </p>
                                     </div>
 
-                                    {isEditable && officer.is_active && (
+                                    {isEditable && editingOfficer?.id !== officer.officer_id && (
                                       <button
                                         type="button"
-                                        className="text-xs font-medium text-red-700 hover:underline"
-                                        onClick={() => void endOfficer(officer)}
+                                        className="text-xs font-medium text-ember-700 hover:underline"
+                                        onClick={() => setEditingOfficer({ id: officer.officer_id, end: officer.end_date ? dateValue(officer.end_date) : '' })}
                                         disabled={saving}
                                       >
-                                        Akhiri jabatan
+                                        Edit keterangan
                                       </button>
+                                    )}
+                                    {isEditable && editingOfficer?.id === officer.officer_id && (
+                                      <div className="flex w-full flex-wrap items-end gap-2 border-t border-stone-100 pt-2">
+                                        <div>
+                                          <label className="mb-1 block text-xs font-medium text-stone-700">Terakhir menjabat (isi bila sudah keluar)</label>
+                                          <input
+                                            type="date"
+                                            className={inputClass}
+                                            value={editingOfficer.end}
+                                            min={dateValue(officer.start_date)}
+                                            onChange={(event) => setEditingOfficer({ id: officer.officer_id, end: event.target.value })}
+                                          />
+                                        </div>
+                                        <button type="button" className={buttonClass} disabled={saving} onClick={() => void saveOfficerEnd(officer)}>
+                                          Simpan
+                                        </button>
+                                        <button type="button" className={secondaryButtonClass} disabled={saving} onClick={() => setEditingOfficer(null)}>
+                                          Batal
+                                        </button>
+                                        <p className="w-full text-xs text-stone-500">
+                                          Jabatan dianggap selesai setelah tanggal ini. Isi tanggal kemarin atau sebelumnya agar jabatan langsung kosong dan akses role dicabut; kosongkan untuk tetap menjabat.
+                                        </p>
+                                      </div>
                                     )}
                                   </div>
                                 ))}
@@ -891,7 +937,7 @@ export default function OrganizationPage() {
                           {officer.full_name}
                         </td>
                         <td className="px-3 py-3">{officer.division_name}</td>
-                        <td className="px-3 py-3">{officer.position_name}</td>
+                        <td className="px-3 py-3">{isPht({ role_name: officer.role_name === 'PHT' ? 'PHT' : null, division_name: officer.division_name }) ? (officer.is_leader ? 'Ketua' : 'Wakil Ketua') : officer.position_name}</td>
                         <td className="px-3 py-3">
                           {officer.role_name || '-'}
                         </td>

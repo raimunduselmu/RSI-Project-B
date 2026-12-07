@@ -455,6 +455,11 @@ export async function updateOfficer(id: string, input: UpdateOfficerInput, user:
       userId = input.user_id;
     }
 
+    if (input.cancel) {
+      // Batal pilih: akhiri sehari sebelum tanggal mulai agar jabatan & umat kembali bebas
+      await query(`UPDATE officers SET end_date = DATEADD(DAY, -1, start_date) WHERE officer_id = @id`, { id }, tx);
+    }
+
     if (input.end_date !== undefined) {
       if (input.end_date && input.end_date < String(before.start_date)) {
         throw new AppError('ERR-VAL-04', undefined, { end_date: ['Tanggal akhir tidak boleh sebelum tanggal mulai'] });
@@ -463,7 +468,7 @@ export async function updateOfficer(id: string, input: UpdateOfficerInput, user:
     }
 
     const endDate = input.end_date !== undefined ? input.end_date : (before.end_date as string | null);
-    const ended = !!endDate && endDate < today;
+    const ended = !!input.cancel || (!!endDate && endDate < today);
     if (ended) {
       // Jabatan berakhir → cabut role jabatan ini; akun tanpa role aktif dinonaktifkan (BR-116)
       await query(`UPDATE user_roles SET revoked_at = SYSUTCDATETIME() WHERE officer_id = @id AND revoked_at IS NULL`, { id }, tx);

@@ -22,7 +22,7 @@ interface Log {
   ip_address: string | null;
 }
 
-const ACTIONS = ['', 'LOGIN_SUCCESS', 'LOGIN_FAILED', 'PASSWORD_RESET_BY_ADMIN', 'SETTING_UPDATED', 'ROLE_CHANGED', 'DATA_EXPORTED', 'DOCUMENT_UPLOADED', 'DOCUMENT_DELETED', 'LABEL_PRINTED'];
+const ACTIONS = ['', 'LOGIN_SUCCESS', 'LOGIN_FAILED', 'PASSWORD_RESET_BY_ADMIN', 'SETTING_UPDATED', 'DATA_EXPORTED', 'DOCUMENT_UPLOADED', 'DOCUMENT_DELETED'];
 
 // Tampilkan JSON dengan rapi; bila bukan JSON tampilkan apa adanya
 const pretty = (v: string | null) => {

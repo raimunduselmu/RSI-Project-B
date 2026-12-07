@@ -17,7 +17,7 @@ export function PageHeader({ title, eyebrow, subtitle, code, actions }: Props) {
         {(eyebrow || code) && (
           <div className="mb-2 flex items-center gap-3">
             {eyebrow && <span className="eyebrow">{eyebrow}</span>}
-            {code && <span className="rounded-full border border-slate-900/[0.08] px-2 py-0.5 font-mono text-[10px] text-ink/35">{code}</span>}
+            {/* DISEMBUNYIKAN: kode layar (SCR-xx) tidak ditampilkan ke pengguna */}
           </div>
         )}
         <h1>{title}</h1>

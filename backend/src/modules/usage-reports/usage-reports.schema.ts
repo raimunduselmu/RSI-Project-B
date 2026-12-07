@@ -26,11 +26,21 @@ export const createUsageSchema = z
     activity_name: z.string().trim().min(3).max(150),
     room_id: z.coerce.number().int().positive().nullable().optional(),
     asset_ids: z.array(z.string().uuid()).max(30).default([]),
+    /** Pakai per jumlah: server memilih unit TERSEDIA dari kelompok tersebut */
+    asset_groups: z
+      .array(z.object({
+        asset_name: z.string().trim().min(1).max(150),
+        category_id: z.coerce.number().int().positive(),
+        location_text: z.string().trim().max(100),
+        qty: z.coerce.number().int().min(1).max(500),
+      }))
+      .max(50)
+      .default([]),
     start_at: z.coerce.date(),
     planned_end_at: z.coerce.date(),
   })
   .superRefine((d, ctx) => {
-    if (!d.room_id && d.asset_ids.length === 0) ctx.addIssue({ code: 'custom', path: ['asset_ids'], message: 'Pilih ruangan atau minimal satu aset' });
+    if (!d.room_id && d.asset_ids.length === 0 && d.asset_groups.length === 0) ctx.addIssue({ code: 'custom', path: ['asset_ids'], message: 'Pilih ruangan atau minimal satu aset' });
     if (d.planned_end_at <= d.start_at) ctx.addIssue({ code: 'custom', path: ['planned_end_at'], message: 'Waktu selesai harus setelah waktu mulai' });
     if (d.planned_end_at.getTime() <= Date.now()) ctx.addIssue({ code: 'custom', path: ['planned_end_at'], message: 'Perkiraan selesai tidak boleh di masa lalu' });
   });

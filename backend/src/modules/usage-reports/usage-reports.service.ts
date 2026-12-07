@@ -53,7 +53,29 @@ export async function get(id: string, user: AuthUser) {
   return { ...r, items };
 }
 
+/** Ubah permintaan per jumlah menjadi daftar unit TERSEDIA (bentrok jadwal tetap diperiksa sp_report_usage) */
+async function resolveAssetGroups(input: CreateUsageInput): Promise<string[]> {
+  const ids = new Set(input.asset_ids);
+  for (const g of input.asset_groups) {
+    const rows = await query<{ asset_id: string }>(
+      `SELECT TOP (@qty) a.asset_id FROM assets a
+       WHERE a.is_deleted = 0 AND a.status = N'TERSEDIA'
+         AND a.asset_name = @name AND a.category_id = @cat AND a.location_text = @loc
+       ORDER BY a.asset_code`,
+      { qty: g.qty, name: g.asset_name, cat: g.category_id, loc: g.location_text },
+    );
+    const free = rows.map((r) => r.asset_id).filter((id) => !ids.has(id));
+    if (free.length < g.qty) {
+      throw new AppError('ERR-LOAN-02', `Hanya ${free.length} unit "${g.asset_name}" yang tersedia (diminta ${g.qty}).`);
+    }
+    free.forEach((id) => ids.add(id));
+  }
+  if (ids.size > 500) throw new AppError('ERR-VAL-01', 'Maksimal 500 unit per laporan.');
+  return [...ids];
+}
+
 export async function create(input: CreateUsageInput, user: AuthUser, ip?: string) {
+  const assetIds = await resolveAssetGroups(input);
   const { output } = await callProcedure(
     'sp_report_usage',
     {
@@ -63,7 +85,7 @@ export async function create(input: CreateUsageInput, user: AuthUser, ip?: strin
       division: { type: sql.NVarChar(100), value: input.division },
       activity_name: { type: sql.NVarChar(150), value: input.activity_name },
       room_id: { type: sql.Int, value: input.room_id ?? null },
-      asset_ids: { type: sql.NVarChar(sql.MAX), value: JSON.stringify(input.asset_ids) },
+      asset_ids: { type: sql.NVarChar(sql.MAX), value: JSON.stringify(assetIds) },
       start_at: { type: sql.DateTime2, value: input.start_at },
       planned_end_at: { type: sql.DateTime2, value: input.planned_end_at },
     },
@@ -76,7 +98,7 @@ export async function create(input: CreateUsageInput, user: AuthUser, ip?: strin
       // AF-1: tampilkan jadwal yang bertabrakan
       const conflicts = await query(
         `SELECT source, ref_code, start_at, end_at, conflict_on FROM dbo.fn_check_availability(@room, @assets, @start, @end, NULL) ORDER BY start_at`,
-        { room: input.room_id ?? null, assets: JSON.stringify(input.asset_ids), start: input.start_at, end: input.planned_end_at },
+        { room: input.room_id ?? null, assets: JSON.stringify(assetIds), start: input.start_at, end: input.planned_end_at },
       );
       throw new AppError('ERR-LOAN-01', undefined, { conflicts: conflicts.map((c) => JSON.stringify(c)) });
     }

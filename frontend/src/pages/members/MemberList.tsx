@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { TableFormPage } from '@/components/templates';
-import { Alert, Badge, Button, Input, Select } from '@/components/ui';
+import { Alert, Button, Input } from '@/components/ui';
 import { usePaged, qs } from '@/hooks/usePaged';
 import { api, ApiError } from '@/lib/api';
 
@@ -25,23 +25,28 @@ const CATEGORIES = [
   { value: 'STAF', label: 'Staf' },
   { value: 'ALUMNI', label: 'Alumni' },
 ];
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- fitur disembunyikan (ditunda)
 const label = (v: string) => CATEGORIES.find((c) => c.value === v)?.label ?? v;
 
 export default function MemberList() {
   const nav = useNavigate();
   // Filter
   const [q, setQ] = useState('');
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- fitur disembunyikan (ditunda)
   const [fCat, setFCat] = useState('');
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- fitur disembunyikan (ditunda)
   const [fStatus, setFStatus] = useState('');
   const [fYear, setFYear] = useState('');
   const [page, setPage] = useState(1);
   // Form tambah
   const [name, setName] = useState('');
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- fitur disembunyikan (ditunda)
   const [cat, setCat] = useState('MAHASISWA');
   const [nim, setNim] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [entryYear, setEntryYear] = useState('');
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- fitur disembunyikan (ditunda)
   const [status, setStatus] = useState('AKTIF');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
@@ -96,8 +101,7 @@ export default function MemberList() {
       filters={
         <>
           <input className="field sm:col-span-3" placeholder="Cari nama / NIM" value={q} onChange={(e) => resetPage(setQ)(e.target.value)} />
-          <Select value={fCat} onChange={(e) => resetPage(setFCat)(e.target.value)} options={[{ value: '', label: 'Semua kategori' }, ...CATEGORIES]} />
-          <Select value={fStatus} onChange={(e) => resetPage(setFStatus)(e.target.value)} options={[{ value: '', label: 'Semua status' }, 'AKTIF', 'NONAKTIF', 'ALUMNI']} />
+          {/* DISEMBUNYIKAN (fitur ditunda): filter kategori umat dan status keaktifan */}
           <input className="field" type="number" placeholder="Tahun masuk" min={1900} max={2100} value={fYear} onChange={(e) => resetPage(setFYear)(e.target.value)} />
         </>
       }
@@ -122,9 +126,8 @@ export default function MemberList() {
       rowKey={(m) => m.member_id}
       columns={[
         { header: 'Nama', cell: (m) => <span className="font-medium text-ink">{m.full_name}</span> },
-        { header: 'Kategori', cell: (m) => label(m.member_category) },
-        { header: 'NIM/NIP', cell: (m) => <span className="whitespace-nowrap font-mono text-[13px]">{m.nim_nip ?? '—'}</span> },
-        { header: 'Status', cell: (m) => <Badge status={m.status} /> },
+        // DISEMBUNYIKAN (fitur ditunda): kolom Kategori dan Status
+        { header: 'NIM', cell: (m) => <span className="whitespace-nowrap font-mono text-[13px]">{m.nim_nip ?? '—'}</span> },
         // DISEMBUNYIKAN (fitur ditunda): kolom Consent dan Direktori
         {
           header: '',
@@ -146,15 +149,15 @@ export default function MemberList() {
           {error && !error.details && <Alert tone="error">{error.message}</Alert>}
           <Input no={2} label="Nama Lengkap" required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} error={err('full_name')} />
           <div className="grid grid-cols-2 gap-3">
-            <Select no={3} label="Kategori Umat" required value={cat} onChange={(e) => setCat(e.target.value)} options={CATEGORIES} />
-            <Input no={4} label="NIM / NIP" maxLength={30} value={nim} onChange={(e) => setNim(e.target.value)} error={err('nim_nip')} />
+            {/* DISEMBUNYIKAN (fitur ditunda): Kategori Umat (default MAHASISWA) */}
+            <Input no={3} label="NIM" maxLength={30} value={nim} onChange={(e) => setNim(e.target.value)} error={err('nim_nip')} />
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <Input no={5} label="Telepon" inputMode="tel" placeholder="08xxxxxxxxxx" maxLength={20} value={phone} onChange={(e) => setPhone(e.target.value.replace(/[^\d+\s-]/g, ''))} error={err('phone')} />
-            <Input no={6} label="Tahun Masuk Keumatan" type="number" min={1900} max={new Date().getFullYear()} placeholder="mis. 2024" value={entryYear} onChange={(e) => setEntryYear(e.target.value)} error={err('entry_year')} />
+            <Input no={4} label="Telepon" inputMode="tel" placeholder="08xxxxxxxxxx" maxLength={20} value={phone} onChange={(e) => setPhone(e.target.value.replace(/[^\d+\s-]/g, ''))} error={err('phone')} />
+            <Input no={5} label="Tahun Masuk Keumatan" type="number" min={1900} max={new Date().getFullYear()} placeholder="mis. 2024" value={entryYear} onChange={(e) => setEntryYear(e.target.value)} error={err('entry_year')} />
           </div>
-          <Input no={7} label="Email (opsional)" type="email" value={email} onChange={(e) => setEmail(e.target.value)} error={err('email')} />
-          <Select no={8} label="Status Keaktifan" required value={status} onChange={(e) => setStatus(e.target.value)} options={['AKTIF', 'NONAKTIF', 'ALUMNI']} />
+          <Input no={6} label="Email (opsional)" type="email" value={email} onChange={(e) => setEmail(e.target.value)} error={err('email')} />
+          {/* DISEMBUNYIKAN (fitur ditunda): Status Keaktifan (default AKTIF) */}
           {/* DISEMBUNYIKAN (fitur ditunda): persetujuan UU PDP dan direktori internal. Data tersimpan dengan consent_given=true, show_in_directory=false. */}
         </>
       }

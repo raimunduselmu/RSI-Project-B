@@ -10,12 +10,12 @@ interface FieldProps {
 }
 
 /** Bungkus label + pesan error/hint untuk semua jenis field. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- fitur disembunyikan (ditunda)
 export function Field({ label, error, hint, no, required, htmlFor, children }: FieldProps & { required?: boolean; htmlFor?: string; children: ReactNode }) {
   return (
     <div className="space-y-1.5">
       {label && (
         <label htmlFor={htmlFor} className="field-label">
-          {no !== undefined && <span className="flex h-4 w-4 items-center justify-center rounded-full bg-slate-900/[0.05] font-mono text-[10px] text-ink/70">{no}</span>}
           {label}
           {required && <span className="text-ember-400">*</span>}
         </label>
