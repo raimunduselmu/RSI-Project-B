@@ -55,6 +55,12 @@ interface DivisionResponse {
   divisions: Division[];
 }
 
+interface LoginAccount {
+  user_id: string;
+  full_name: string;
+  username: string;
+}
+
 interface Member {
   member_id: string;
   full_name: string;
@@ -115,6 +121,9 @@ export default function OrganizationPage() {
   });
   const [officers, setOfficers] = useState<OfficerAssignment[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
+  /** akun login yang bisa ditautkan ke pengurus (dibuat dulu di Manajemen Pengguna) */
+  const [accounts, setAccounts] = useState<LoginAccount[]>([]);
+  const [selectedAccounts, setSelectedAccounts] = useState<Record<number, string>>({});
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -176,6 +185,15 @@ export default function OrganizationPage() {
     setMembers(result.data);
   }, []);
 
+  const loadAccounts = useCallback(async () => {
+    try {
+      const result = await api.page<LoginAccount>('/users?is_active=true&page=1&per_page=100');
+      setAccounts(result.data);
+    } catch {
+      setAccounts([]); // hanya Admin yang boleh melihat daftar pengguna
+    }
+  }, []);
+
   const loadStructure = useCallback(async (periodId: string) => {
     if (!periodId) {
       setStructure({ period: null, divisions: [] });
@@ -218,12 +236,13 @@ export default function OrganizationPage() {
       }
 
       await loadMembers();
+      await loadAccounts();
     } catch (err) {
       setError(errorMessage(err));
     } finally {
       setLoading(false);
     }
-  }, [loadPeriods, loadMembers, loadStructure, selectedPeriodId]);
+  }, [loadPeriods, loadMembers, loadAccounts, loadStructure, selectedPeriodId]);
 
   useEffect(() => {
     void refresh();
@@ -444,10 +463,12 @@ export default function OrganizationPage() {
       await api.post('/officers', {
         member_id: memberId,
         position_id: positionId,
+        ...(selectedAccounts[positionId] ? { user_id: selectedAccounts[positionId] } : {}),
         start_date: today(),
       });
 
       setSelectedMembers((old) => ({ ...old, [positionId]: '' }));
+      setSelectedAccounts((old) => ({ ...old, [positionId]: '' }));
     }, 'Pengurus berhasil ditetapkan.');
   }
 
@@ -853,6 +874,27 @@ export default function OrganizationPage() {
                                     </option>
                                   ))}
                                 </select>
+
+                                {accounts.length > 0 && (
+                                  <select
+                                    className={`${inputClass} min-w-0 flex-1`}
+                                    value={selectedAccounts[position.position_id] ?? ''}
+                                    onChange={(event) =>
+                                      setSelectedAccounts((old) => ({
+                                        ...old,
+                                        [position.position_id]: event.target.value,
+                                      }))
+                                    }
+                                    aria-label="Akun login"
+                                  >
+                                    <option value="">Akun login (buat dulu di Manajemen Pengguna)</option>
+                                    {accounts.map((a) => (
+                                      <option key={a.user_id} value={a.user_id}>
+                                        {a.full_name} ({a.username})
+                                      </option>
+                                    ))}
+                                  </select>
+                                )}
 
                                 <button
                                   className={buttonClass}
