@@ -66,9 +66,9 @@ interface Member {
 const ROLES = ['Sarpras', 'PHT', 'Liturgi', 'Bendahara'];
 
 // Jabatan disederhanakan jadi dua pilihan per divisi. Pengurus Harian: Ketua / Wakil Ketua; divisi lain: Kepala Divisi / Staff.
-const isPht = (d: { role_name: string | null }) => d.role_name === 'PHT';
-const leaderLabel = (d: { role_name: string | null }) => (isPht(d) ? 'Ketua' : 'Kepala Divisi');
-const staffLabel = (d: { role_name: string | null }) => (isPht(d) ? 'Wakil Ketua' : 'Staff');
+const isPht = (d: { role_name: string | null; division_name?: string }) => d.role_name === 'PHT' || /^(pht|pengurus harian)/i.test((d.division_name ?? '').trim());
+const leaderLabel = (d: { role_name: string | null; division_name?: string }) => (isPht(d) ? 'Ketua' : 'Kepala Divisi');
+const staffLabel = (d: { role_name: string | null; division_name?: string }) => (isPht(d) ? 'Wakil Ketua' : 'Staff');
 const positionNameFor = (d: { role_name: string | null; division_name: string }, leader: boolean) =>
   isPht(d) ? (leader ? 'Ketua' : 'Wakil Ketua') : `${leader ? 'Kepala Divisi' : 'Staff'} ${d.division_name}`;
 
@@ -722,7 +722,7 @@ export default function OrganizationPage() {
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <div>
                                 <p className="text-sm font-semibold text-stone-800">
-                                  {position.position_name}
+                                  {isPht(division) ? (position.is_leader ? 'Ketua' : 'Wakil Ketua') : position.position_name}
                                   {position.is_leader && (
                                     <span className="ml-2 rounded bg-amber-100 px-2 py-1 text-xs text-amber-800">
                                       {leaderLabel(division)}
@@ -761,14 +761,7 @@ export default function OrganizationPage() {
                                         >
                                           Batal pilih
                                         </button>
-                                        <button
-                                          type="button"
-                                          className="text-xs font-medium text-red-700 hover:underline"
-                                          onClick={() => void endOfficer(officer)}
-                                          disabled={saving}
-                                        >
-                                          Akhiri jabatan
-                                        </button>
+                                        {/* DISEMBUNYIKAN: tombol Akhiri jabatan (cukup Batal pilih) */}
                                       </div>
                                     )}
                                   </div>
@@ -886,7 +879,7 @@ export default function OrganizationPage() {
                           {officer.full_name}
                         </td>
                         <td className="px-3 py-3">{officer.division_name}</td>
-                        <td className="px-3 py-3">{officer.position_name}</td>
+                        <td className="px-3 py-3">{isPht({ role_name: officer.role_name === 'PHT' ? 'PHT' : null, division_name: officer.division_name }) ? (officer.is_leader ? 'Ketua' : 'Wakil Ketua') : officer.position_name}</td>
                         <td className="px-3 py-3">
                           {officer.role_name || '-'}
                         </td>
