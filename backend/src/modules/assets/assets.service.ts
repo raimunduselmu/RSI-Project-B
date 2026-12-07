@@ -32,6 +32,32 @@ export async function list(q: ListAssetQuery, full: boolean, page: number, perPa
   return { rows, total: total[0]?.total ?? 0 };
 }
 
+/** Daftar aset dikelompokkan per nama + kategori + lokasi (satu baris per jenis barang, dengan jumlah unit). */
+export async function listGroups(q: ListAssetQuery, full: boolean, page: number, perPage: number) {
+  const where = [`a.is_deleted = 0`];
+  const params: Record<string, unknown> = { offset: (page - 1) * perPage, limit: perPage };
+  if (!full) where.push(`a.is_lendable = 1 AND a.status NOT IN (N'HILANG', N'NONAKTIF')`);
+  else if (q.lendable === 'true') where.push(`a.is_lendable = 1 AND a.status NOT IN (N'HILANG', N'NONAKTIF', N'PEMELIHARAAN')`);
+  if (q.q) { where.push(`(a.asset_code LIKE @q OR a.asset_name LIKE @q)`); params.q = `%${q.q}%`; }
+  if (q.category_id) { where.push(`a.category_id = @cat`); params.cat = q.category_id; }
+  if (q.status) { where.push(`a.status = @status`); params.status = q.status; }
+  const base = `FROM assets a JOIN asset_categories c ON c.category_id = a.category_id WHERE ${where.join(' AND ')}
+    GROUP BY a.asset_name, a.category_id, c.category_name, a.location_text`;
+
+  const rows = await query(
+    `SELECT a.asset_name, a.category_id, c.category_name, a.location_text,
+            COUNT(*) AS total,
+            SUM(CASE WHEN a.status = N'TERSEDIA' THEN 1 ELSE 0 END) AS tersedia,
+            SUM(CASE WHEN a.status IN (N'DIPINJAM', N'DIGUNAKAN') THEN 1 ELSE 0 END) AS terpakai,
+            MIN(a.asset_code) AS first_code
+     ${base}
+     ORDER BY a.asset_name, a.location_text OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY`,
+    params,
+  );
+  const total = await query<{ total: number }>(`SELECT COUNT(*) AS total FROM (SELECT 1 AS x ${base}) g`, params);
+  return { rows, total: total[0]?.total ?? 0 };
+}
+
 export async function get(key: string, full: boolean) {
   const rows = await query(`SELECT ${full ? FULL_COLS : PUBLIC_COLS} ${FROM} WHERE ${KEY_WHERE}`, { key });
   if (!rows[0]) throw new AppError('ERR-DATA-01', 'Aset tidak ditemukan');

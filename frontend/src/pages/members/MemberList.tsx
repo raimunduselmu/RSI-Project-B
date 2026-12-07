@@ -43,8 +43,6 @@ export default function MemberList() {
   const [email, setEmail] = useState('');
   const [entryYear, setEntryYear] = useState('');
   const [status, setStatus] = useState('AKTIF');
-  const [consent, setConsent] = useState(false);
-  const [dir, setDir] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -62,7 +60,6 @@ export default function MemberList() {
     e.preventDefault();
     setError(null);
     setSuccess(null);
-    if (!consent) return setError(new ApiError(422, 'ERR-VAL-01', 'Persetujuan pengelolaan data (UU PDP) wajib dicentang.'));
     setSaving(true);
     try {
       await api.post('/members', {
@@ -74,7 +71,7 @@ export default function MemberList() {
         ...(entryYear ? { entry_year: Number(entryYear) } : {}),
         status,
         consent_given: true,
-        show_in_directory: dir,
+        show_in_directory: false,
       });
       setSuccess('Data umat ditambahkan.');
       setName('');
@@ -82,8 +79,6 @@ export default function MemberList() {
       setPhone('');
       setEmail('');
       setEntryYear('');
-      setConsent(false);
-      setDir(false);
       reload();
     } catch (e2) {
       setError(e2 as ApiError);
@@ -130,8 +125,7 @@ export default function MemberList() {
         { header: 'Kategori', cell: (m) => label(m.member_category) },
         { header: 'NIM/NIP', cell: (m) => <span className="whitespace-nowrap font-mono text-[13px]">{m.nim_nip ?? '—'}</span> },
         { header: 'Status', cell: (m) => <Badge status={m.status} /> },
-        { header: 'Consent', cell: (m) => <Badge status={m.consent_given ? 'YA' : 'TIDAK'} label={m.consent_given ? 'Ya' : 'Tidak'} /> },
-        { header: 'Direktori', cell: (m) => (m.show_in_directory ? 'Tampil' : 'Tidak') },
+        // DISEMBUNYIKAN (fitur ditunda): kolom Consent dan Direktori
         {
           header: '',
           align: 'right',
@@ -156,19 +150,12 @@ export default function MemberList() {
             <Input no={4} label="NIM / NIP" maxLength={30} value={nim} onChange={(e) => setNim(e.target.value)} error={err('nim_nip')} />
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <Input no={5} label="Telepon" maxLength={20} value={phone} onChange={(e) => setPhone(e.target.value)} error={err('phone')} />
+            <Input no={5} label="Telepon" inputMode="tel" placeholder="08xxxxxxxxxx" maxLength={20} value={phone} onChange={(e) => setPhone(e.target.value.replace(/[^\d+\s-]/g, ''))} error={err('phone')} />
             <Input no={6} label="Tahun Masuk Keumatan" type="number" min={1900} max={new Date().getFullYear()} placeholder="mis. 2024" value={entryYear} onChange={(e) => setEntryYear(e.target.value)} error={err('entry_year')} />
           </div>
           <Input no={7} label="Email (opsional)" type="email" value={email} onChange={(e) => setEmail(e.target.value)} error={err('email')} />
           <Select no={8} label="Status Keaktifan" required value={status} onChange={(e) => setStatus(e.target.value)} options={['AKTIF', 'NONAKTIF', 'ALUMNI']} />
-          <label className="flex gap-3 rounded-xl border border-amber-300/25 bg-amber-400/[0.07] p-3 text-sm text-amber-700">
-            <input type="checkbox" className="check mt-0.5" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-            Pemilik data telah menyetujui pengelolaan data pribadinya sesuai UU PDP. (Wajib)
-          </label>
-          <label className="flex gap-3 text-sm text-ink/80">
-            <input type="checkbox" className="check mt-0.5" checked={dir} onChange={(e) => setDir(e.target.checked)} />
-            Tampilkan di direktori internal (hanya bila pemilik setuju)
-          </label>
+          {/* DISEMBUNYIKAN (fitur ditunda): persetujuan UU PDP dan direktori internal. Data tersimpan dengan consent_given=true, show_in_directory=false. */}
         </>
       }
     />

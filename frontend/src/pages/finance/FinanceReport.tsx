@@ -2,7 +2,7 @@
 // SCR-33 Laporan Keuangan & Donasi (FSD-2.35)
 
 import { useEffect, useState } from 'react';
-import { api } from '@/lib/api';
+import { api, BASE } from '@/lib/api';
 import { useFetch } from '@/hooks/useFetch';
 import { Alert, Badge, Button, Card, Spinner } from '@/components/ui';
 import { PageHeader } from '@/components/shared/PageHeader';
@@ -113,6 +113,34 @@ export default function FinanceReport() {
   }, [refreshKey, periodId]);
 
   const summary = report?.ringkasan;
+  const [exporting, setExporting] = useState(false);
+
+  const doExport = async () => {
+    setExporting(true);
+    setError('');
+    try {
+      const res = await fetch(
+        `${BASE}/finance/reports/export${periodId ? `?period_id=${periodId}` : ''}`,
+        { credentials: 'include' },
+      );
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error(j.message ?? 'Gagal membuat file laporan');
+      }
+      const name =
+        /filename="?([^";]+)"?/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? 'laporan-keuangan.xlsx';
+      const url = URL.createObjectURL(await res.blob());
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = name;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Gagal membuat file laporan');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   return (
     <>
@@ -121,13 +149,18 @@ export default function FinanceReport() {
         title="Laporan Keuangan & Donasi"
         subtitle="Ringkasan pemasukan, pengeluaran, dan penggunaan anggaran."
         actions={
-          <Button
-            variant="secondary"
-            onClick={() => setRefreshKey((value) => value + 1)}
-            disabled={loading}
-          >
-            Muat Ulang
-          </Button>
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => setRefreshKey((value) => value + 1)}
+              disabled={loading}
+            >
+              Muat Ulang
+            </Button>
+            <Button icon="download" loading={exporting} disabled={loading || !report} onClick={doExport}>
+              Ekspor Excel
+            </Button>
+          </>
         }
       />
 

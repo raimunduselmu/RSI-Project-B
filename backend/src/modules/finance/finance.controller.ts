@@ -1,3 +1,4 @@
+import { AppError } from '../../lib/AppError.js';
 import { asyncHandler } from '../../lib/asyncHandler.js';
 import { getPagination } from '../../lib/pagination.js';
 import { created, ok, paginated } from '../../lib/response.js';
@@ -12,12 +13,25 @@ export const getCashTransactions = asyncHandler(async (req, res) => {
   paginated(res, rows, page, perPage, total);
 });
 
-/** POST /cash-transactions  —  Catat kas masuk/keluar (multipart; proof opsional) (FSD-2.32) */
+/** POST /cash-transactions  —  Catat kas masuk/keluar (multipart; proof WAJIB) (FSD-2.32) */
 export const postCashTransactions = asyncHandler(async (req, res) => {
+  if (!req.file) throw new AppError('ERR-VAL-01', 'Bukti transaksi wajib dilampirkan (PDF/JPG/PNG).');
   const proof = req.file ? await saveFile(req.file.buffer, req.file.originalname, 'kas-umum') : null;
   const row = await service.createCash(req.body, proof, req.user!, req.ip);
   created(res, row, row.status === 'MENUNGGU_PERSETUJUAN' ? 'Melebihi anggaran: menunggu persetujuan PHT' : 'Transaksi kas tercatat');
 });
+
+/** GET /reports/export  —  Unduh laporan keuangan (XLSX) */
+export const getReportsExport = asyncHandler(async (req, res) => {
+  const pid = req.query.period_id ? Number(req.query.period_id) : undefined;
+  const f = await service.exportReport(pid, req.user!, req.ip);
+  res.setHeader('Content-Type', f.mime);
+  res.setHeader('Content-Disposition', `attachment; filename="${f.filename}"`);
+  res.send(f.file);
+});
+
+/** GET /loan-options  —  Pilihan kode pengajuan peminjaman untuk form pembayaran (Bendahara/PHT/Sarpras) */
+export const getLoanOptions = asyncHandler(async (_req, res) => ok(res, await service.listLoanOptions()));
 
 /** GET /cash-transactions/:id */
 export const getCashTransactionsById = asyncHandler(async (req, res) => ok(res, await service.getCash(req.params.id)));

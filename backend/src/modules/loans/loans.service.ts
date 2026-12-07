@@ -40,13 +40,41 @@ async function mailData(loanId: string) {
 }
 
 /* ---------------- Pengajuan publik (FSD-2.10) ---------------- */
+/** Ubah permintaan per jumlah menjadi daftar asset_id unit yang bebas pada rentang waktu (tidak bentrok, status TERSEDIA). */
+async function resolveAssetGroups(input: CreateLoanInput): Promise<string[]> {
+  const ids = new Set(input.asset_ids);
+  if (input.request_type !== 'ASET') return [...ids];
+  for (const g of input.asset_groups) {
+    const rows = await query<{ asset_id: string }>(
+      `SELECT TOP (@qty) a.asset_id
+       FROM assets a
+       WHERE a.is_deleted = 0 AND a.is_lendable = 1 AND a.status = N'TERSEDIA'
+         AND a.asset_name = @name AND a.category_id = @cat AND a.location_text = @loc
+         AND a.asset_id NOT IN (
+           SELECT li.asset_id FROM loan_items li
+           JOIN loan_requests lr ON lr.loan_id = li.loan_id
+           WHERE lr.status IN (N'DISETUJUI', N'DIAMBIL') AND lr.start_at < @end AND lr.end_at > @start)
+       ORDER BY a.asset_code`,
+      { qty: g.qty, name: g.asset_name, cat: g.category_id, loc: g.location_text, start: input.start_at, end: input.end_at },
+    );
+    const free = rows.map((r) => r.asset_id).filter((id) => !ids.has(id));
+    if (free.length < g.qty) {
+      throw new AppError('ERR-LOAN-02', `Hanya ${free.length} unit "${g.asset_name}" yang tersedia pada waktu tersebut (diminta ${g.qty}).`);
+    }
+    free.forEach((id) => ids.add(id));
+  }
+  if (ids.size > 500) throw new AppError('ERR-VAL-01', 'Maksimal 500 unit per pengajuan.');
+  return [...ids];
+}
+
 export async function submit(input: CreateLoanInput, ip?: string) {
+  const assetIds = await resolveAssetGroups(input);
   const { output } = await callProcedure(
     'sp_submit_loan',
     {
       request_type: { type: sql.NVarChar(20), value: input.request_type },
       room_id: { type: sql.Int, value: input.room_id ?? null },
-      asset_ids: { type: sql.NVarChar(sql.MAX), value: JSON.stringify(input.asset_ids) },
+      asset_ids: { type: sql.NVarChar(sql.MAX), value: JSON.stringify(assetIds) },
       start_at: { type: sql.DateTime2, value: input.start_at },
       end_at: { type: sql.DateTime2, value: input.end_at },
       borrower_name: { type: sql.NVarChar(150), value: input.borrower_name },

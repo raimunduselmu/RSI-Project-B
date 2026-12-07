@@ -18,6 +18,16 @@ export const createLoanSchema = z
     request_type: z.enum(['RUANGAN', 'ASET']),
     room_id: z.coerce.number().int().positive().nullable().optional(),
     asset_ids: z.array(z.string().uuid()).max(30).default([]),
+    /** Pinjam per jumlah: server memilih unit yang bebas pada rentang waktu tersebut */
+    asset_groups: z
+      .array(z.object({
+        asset_name: z.string().trim().min(1).max(150),
+        category_id: z.coerce.number().int().positive(),
+        location_text: z.string().trim().max(100),
+        qty: z.coerce.number().int().min(1).max(500),
+      }))
+      .max(30)
+      .default([]),
     start_at: z.coerce.date(),
     end_at: z.coerce.date(),
     use_facilities: z.boolean().default(false),
@@ -29,7 +39,7 @@ export const createLoanSchema = z
   })
   .superRefine((d, ctx) => {
     if (d.request_type === 'RUANGAN' && !d.room_id) ctx.addIssue({ code: 'custom', path: ['room_id'], message: 'Pilih ruangan' });
-    if (d.request_type === 'ASET' && d.asset_ids.length === 0) ctx.addIssue({ code: 'custom', path: ['asset_ids'], message: 'Pilih minimal satu aset' });
+    if (d.request_type === 'ASET' && d.asset_ids.length === 0 && d.asset_groups.length === 0) ctx.addIssue({ code: 'custom', path: ['asset_ids'], message: 'Pilih minimal satu aset' });
     if (d.end_at <= d.start_at) ctx.addIssue({ code: 'custom', path: ['end_at'], message: 'Waktu selesai harus setelah waktu mulai' });
     if (d.start_at.getTime() < Date.now()) ctx.addIssue({ code: 'custom', path: ['start_at'], message: 'Waktu mulai tidak boleh lewat' });
   })

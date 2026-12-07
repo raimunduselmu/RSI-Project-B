@@ -8,7 +8,7 @@ import { useFetch } from '@/hooks/useFetch';
 import { qs, usePaged } from '@/hooks/usePaged';
 import { api, ApiError } from '@/lib/api';
 import { cn, tanggalJam } from '@/lib/format';
-import type { AssetRow, Room } from '@/lib/types';
+import type { AssetGroup, Room } from '@/lib/types';
 
 type Step = 'form' | 'summary' | 'done';
 type Kind = 'RUANGAN' | 'ASET';
@@ -29,7 +29,8 @@ export default function FormPeminjaman() {
   const [type, setType] = useState<Kind>('RUANGAN');
   const [step, setStep] = useState<Step>('form');
   const [roomId, setRoomId] = useState(prefill.room_id ? String(prefill.room_id) : '');
-  const [assetIds, setAssetIds] = useState<string[]>([]);
+  /** jumlah yang diminta per jenis barang, kunci: nama|kategori|lokasi */
+  const [qtys, setQtys] = useState<Record<string, number>>({});
   const [start, setStart] = useState(prefill.start ?? tomorrowAt(18));
   const [end, setEnd] = useState(prefill.end ?? tomorrowAt(21));
   const [facilities, setFacilities] = useState(false);
@@ -40,7 +41,7 @@ export default function FormPeminjaman() {
   const [result, setResult] = useState<{ loan_code: string; pic_wa_link?: string } | null>(null);
 
   const { data: rooms } = useFetch<Room[]>('/rooms');
-  const { rows: assets } = usePaged<AssetRow>(type === 'ASET' ? `/assets${qs({ lendable: 'true', per_page: 100 })}` : null);
+  const { rows: groups } = usePaged<AssetGroup>(type === 'ASET' ? `/assets/groups${qs({ lendable: 'true', per_page: 100 })}` : null);
 
   useEffect(() => {
     if (!roomId && rooms?.length) setRoomId(String(rooms[0].room_id));
@@ -49,19 +50,24 @@ export default function FormPeminjaman() {
   const err = (k: string) => error?.details?.[k]?.[0];
   const setField = (k: keyof typeof p) => (e: { target: { value: string } }) => setP((o) => ({ ...o, [k]: e.target.value }));
   const room = rooms?.find((r) => String(r.room_id) === roomId);
-  const chosenAssets = assets.filter((a) => assetIds.includes(a.asset_id));
-  const place = type === 'RUANGAN' ? room?.room_name ?? '—' : chosenAssets.map((a) => a.asset_name).join(', ') || '—';
+  const gKey = (g: AssetGroup) => `${g.asset_name}|${g.category_id}|${g.location_text}`;
+  const chosenGroups = groups.filter((g) => (qtys[gKey(g)] ?? 0) > 0);
+  const place =
+    type === 'RUANGAN'
+      ? room?.room_name ?? '—'
+      : chosenGroups.map((g) => `${g.asset_name} (${qtys[gKey(g)]} unit)`).join(', ') || '—';
 
   /** Langkah 1 → 2: cek bentrok jadwal dulu (BR-19), lalu tampilkan ringkasan */
   const toSummary = async () => {
     setError(null);
     setConflict(null);
-    if (type === 'ASET' && assetIds.length === 0) return setConflict('Pilih minimal satu aset.');
+    if (type === 'ASET' && chosenGroups.length === 0) return setConflict('Isi jumlah minimal satu aset.');
+    // Peminjaman aset: unit bebas dipilih otomatis oleh server saat pengajuan dikirim (bentrok jadwal dicek di sana).
+    if (type === 'ASET') return setStep('summary');
     try {
       const r = await api.get<{ available: boolean; conflicts: { conflict_on: string; start_at: string; end_at: string }[] }>(
         `/availability${qs({
           room_id: type === 'RUANGAN' ? roomId : undefined,
-          asset_ids: type === 'ASET' ? assetIds.join(',') : undefined,
           start_at: new Date(start).toISOString(),
           end_at: new Date(end).toISOString(),
         })}`,
@@ -83,7 +89,11 @@ export default function FormPeminjaman() {
       const r = await api.post<{ loan_code: string; pic_wa_link?: string }>('/loans', {
         request_type: type,
         room_id: type === 'RUANGAN' ? Number(roomId) : null,
-        asset_ids: type === 'ASET' ? assetIds : [],
+        asset_ids: [],
+        asset_groups:
+          type === 'ASET'
+            ? chosenGroups.map((g) => ({ asset_name: g.asset_name, category_id: g.category_id, location_text: g.location_text, qty: qtys[gKey(g)] }))
+            : [],
         start_at: new Date(start).toISOString(),
         end_at: new Date(end).toISOString(),
         use_facilities: type === 'RUANGAN' && facilities,
@@ -197,21 +207,36 @@ export default function FormPeminjaman() {
               Aset yang Dipinjam <span className="text-rose-600">*</span>
             </p>
             <div className="max-h-56 space-y-1 overflow-y-auto rounded-xl border border-slate-900/[0.08] bg-white p-2">
-              {assets.length === 0 && <p className="p-2 text-sm text-ink/50">Memuat katalog…</p>}
-              {assets.map((a) => (
-                <label key={a.asset_id} className={cn('flex cursor-pointer items-center gap-3 rounded-lg px-2 py-1.5 text-sm transition hover:bg-ember-50', a.status !== 'TERSEDIA' && 'opacity-50')}>
-                  <input
-                    type="checkbox"
-                    className="check"
-                    disabled={a.status !== 'TERSEDIA'}
-                    checked={assetIds.includes(a.asset_id)}
-                    onChange={() => setAssetIds((ids) => (ids.includes(a.asset_id) ? ids.filter((x) => x !== a.asset_id) : [...ids, a.asset_id]))}
-                  />
-                  <span className="font-mono text-xs text-brand-700">{a.asset_code}</span>
-                  <span className="flex-1 text-ink/85">{a.asset_name}</span>
-                  {a.status !== 'TERSEDIA' && <span className="font-mono text-[10px] text-ink/50">{a.status}</span>}
-                </label>
-              ))}
+              {groups.length === 0 && <p className="p-2 text-sm text-ink/50">Memuat katalog…</p>}
+              {groups.map((g) => {
+                const k = gKey(g);
+                const disabled = g.tersedia === 0;
+                return (
+                  <div key={k} className={cn('flex items-center gap-3 rounded-lg px-2 py-1.5 text-sm', disabled && 'opacity-50')}>
+                    <span className="flex-1 text-ink/85">
+                      {g.asset_name}
+                      <span className="ml-2 text-xs text-ink/50">
+                        {g.category_name} · {g.location_text}
+                      </span>
+                    </span>
+                    <span className="font-mono text-[11px] text-ink/60">tersedia {g.tersedia}</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={g.tersedia}
+                      disabled={disabled}
+                      aria-label={`Jumlah ${g.asset_name}`}
+                      className="field w-20 text-right"
+                      value={qtys[k] ?? ''}
+                      placeholder="0"
+                      onChange={(e) => {
+                        const n = Math.max(0, Math.min(g.tersedia, Math.floor(Number(e.target.value) || 0)));
+                        setQtys((o) => ({ ...o, [k]: n }));
+                      }}
+                    />
+                  </div>
+                );
+              })}
             </div>
             {err('asset_ids') && <p className="text-xs text-rose-600">{err('asset_ids')}</p>}
           </div>
@@ -224,11 +249,11 @@ export default function FormPeminjaman() {
         {type === 'RUANGAN' && (
           <label className="flex items-center gap-3 text-sm text-ink/85">
             <input type="checkbox" className="check" checked={facilities} onChange={(e) => setFacilities(e.target.checked)} />
-            Pakai fasilitas tambahan (sound system, proyektor) — khusus ruangan
+            Pakai fasilitas tambahan (sound system, proyektor) -- khusus ruangan
           </label>
         )}
 
-        <FormSection title="Penanggung Jawab" />
+        <FormSection title="Data Peminjam" />
         <Input no={5} label="Nama" required minLength={3} maxLength={150} value={p.borrower_name} onChange={setField('borrower_name')} error={err('borrower_name')} />
         <div className="grid gap-4 sm:grid-cols-2">
           <Input no={6} label="Telepon" required inputMode="tel" placeholder="08xxxxxxxxxx" value={p.borrower_phone} onChange={setField('borrower_phone')} error={err('borrower_phone')} />

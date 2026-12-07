@@ -13,6 +13,7 @@ const authed = [requireAuth, enforcePasswordChange];
 
 // Route statis sebelum route berparameter (/:id)
 assetsRoutes.get('/', optionalAuth, validate(listAssetQuery, 'query'), c.list); // FSD-2.7 (publik)
+assetsRoutes.get('/groups', optionalAuth, validate(listAssetQuery, 'query'), c.listGroups); // aset dikelompokkan (nama+kategori+lokasi)
 assetsRoutes.get('/code-preview', ...authed, requireRole('Sarpras'), validate(codePreviewQuery, 'query'), c.codePreview); // FSD-2.5
 assetsRoutes.post('/', ...authed, requireRole('Sarpras'), upload.single('photo'), validate(createAssetSchema), c.create); // FSD-2.5
 assetsRoutes.post('/labels', ...authed, requireRole('Sarpras'), validate(labelSchema), c.labels); // FSD-2.6 (PDF)
