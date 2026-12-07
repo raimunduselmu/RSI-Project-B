@@ -387,22 +387,10 @@ export default function OrganizationPage() {
     );
     if (description === null) return;
 
-    const role = window.prompt(
-      `Role divisi (${ROLES.join(', ')}, atau kosong):`,
-      division.role_name ?? '',
-    );
-    if (role === null) return;
-
-    if (role && !ROLES.includes(role)) {
-      setError('Role divisi tidak valid.');
-      return;
-    }
-
     await runAction(async () => {
       await api.patch(`/divisions/${division.division_id}`, {
         division_name: name.trim(),
         description: description || null,
-        role_name: role || null,
       });
     }, 'Divisi berhasil diperbarui.');
   }
@@ -679,17 +667,7 @@ export default function OrganizationPage() {
                 disabled={!isEditable}
               />
 
-              <select
-                className={inputClass}
-                value={divisionRole}
-                onChange={(event) => setDivisionRole(event.target.value)}
-                disabled={!isEditable}
-              >
-                <option value="">Tanpa role khusus</option>
-                {ROLES.map((role) => (
-                  <option key={role} value={role}>{role}</option>
-                ))}
-              </select>
+              {/* DISEMBUNYIKAN: pilihan role khusus divisi (role diatur di modul Manajemen Pengguna) */}
 
               <button className={buttonClass} disabled={saving || !isEditable}>
                 Tambah divisi
@@ -716,7 +694,6 @@ export default function OrganizationPage() {
                         </h3>
                         <p className="text-xs text-stone-500">
                           {division.description || 'Tidak ada deskripsi'}
-                          {division.role_name ? ` · Role: ${division.role_name}` : ''}
                         </p>
                       </div>
 
@@ -752,9 +729,6 @@ export default function OrganizationPage() {
                                     </span>
                                   )}
                                 </p>
-                                <p className="text-xs text-stone-500">
-                                  Role: {position.role_name || division.role_name || 'Tidak ada'}
-                                </p>
                               </div>
                             </div>
 
@@ -777,7 +751,7 @@ export default function OrganizationPage() {
                                       </p>
                                     </div>
 
-                                    {isEditable && officer.is_active && (
+                                    {isEditable && officer.is_active !== false && (
                                       <div className="flex gap-3">
                                         <button
                                           type="button"
