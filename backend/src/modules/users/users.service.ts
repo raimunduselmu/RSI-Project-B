@@ -22,7 +22,7 @@ const USER_SELECT = `
 type UserRow = Record<string, unknown> & { user_id: string; is_active: boolean; roles: string | null; locked_until: Date | null };
 const mapUser = (r: UserRow) => ({
   ...r,
-  roles: r.roles ? r.roles.split(',') : [],
+  roles: r.roles ? [...new Set(r.roles.split(','))] : [], // tanpa duplikat
   is_locked: !!r.locked_until && r.locked_until > new Date(),
 });
 
