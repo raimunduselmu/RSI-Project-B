@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { cn } from '@/lib/format';
 
 /** Kartu angka ringkasan (dashboard, transparansi). */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- fitur disembunyikan (ditunda)
 export function StatCard({ label, value, sub, tone = 'white', no }: { label: string; value: ReactNode; sub?: ReactNode; tone?: 'white' | 'brand' | 'ember' | 'green' | 'amber'; no?: number }) {
   const color = { white: 'text-ink', brand: 'text-brand-700', ember: 'text-ember-600', green: 'text-emerald-600', amber: 'text-amber-700' }[tone];
   return (

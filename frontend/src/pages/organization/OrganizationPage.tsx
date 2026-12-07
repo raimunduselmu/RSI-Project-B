@@ -63,6 +63,7 @@ interface Member {
   status: string;
 }
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- fitur disembunyikan (ditunda)
 const ROLES = ['Sarpras', 'PHT', 'Liturgi', 'Bendahara'];
 
 // Jabatan disederhanakan jadi dua pilihan per divisi. Pengurus Harian: Ketua / Wakil Ketua; divisi lain: Kepala Divisi / Staff.
@@ -454,6 +455,7 @@ export default function OrganizationPage() {
     }, 'Pengurus berhasil ditetapkan.');
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- fitur disembunyikan (ditunda)
   async function endOfficer(officer: OfficerAssignment) {
     if (!window.confirm(
       `Akhiri jabatan ${officer.full_name} sebagai ${officer.position_name}?`,
@@ -479,6 +481,7 @@ export default function OrganizationPage() {
     }, end ? 'Keterangan masa jabatan disimpan.' : 'Tanggal selesai dikosongkan.');
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- fitur disembunyikan (ditunda)
   async function cancelOfficer(officer: OfficerAssignment) {
     if (!window.confirm(
       `Batalkan penetapan ${officer.full_name} sebagai ${officer.position_name}? Gunakan ini jika salah memilih orang; jabatan akan kosong kembali dan Anda bisa memilih orang yang benar.`,

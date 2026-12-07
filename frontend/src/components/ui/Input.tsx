@@ -10,6 +10,7 @@ interface FieldProps {
 }
 
 /** Bungkus label + pesan error/hint untuk semua jenis field. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- fitur disembunyikan (ditunda)
 export function Field({ label, error, hint, no, required, htmlFor, children }: FieldProps & { required?: boolean; htmlFor?: string; children: ReactNode }) {
   return (
     <div className="space-y-1.5">

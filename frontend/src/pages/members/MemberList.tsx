@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { TableFormPage } from '@/components/templates';
-import { Alert, Badge, Button, Input, Select } from '@/components/ui';
+import { Alert, Button, Input } from '@/components/ui';
 import { usePaged, qs } from '@/hooks/usePaged';
 import { api, ApiError } from '@/lib/api';
 
@@ -25,23 +25,28 @@ const CATEGORIES = [
   { value: 'STAF', label: 'Staf' },
   { value: 'ALUMNI', label: 'Alumni' },
 ];
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- fitur disembunyikan (ditunda)
 const label = (v: string) => CATEGORIES.find((c) => c.value === v)?.label ?? v;
 
 export default function MemberList() {
   const nav = useNavigate();
   // Filter
   const [q, setQ] = useState('');
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- fitur disembunyikan (ditunda)
   const [fCat, setFCat] = useState('');
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- fitur disembunyikan (ditunda)
   const [fStatus, setFStatus] = useState('');
   const [fYear, setFYear] = useState('');
   const [page, setPage] = useState(1);
   // Form tambah
   const [name, setName] = useState('');
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- fitur disembunyikan (ditunda)
   const [cat, setCat] = useState('MAHASISWA');
   const [nim, setNim] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [entryYear, setEntryYear] = useState('');
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- fitur disembunyikan (ditunda)
   const [status, setStatus] = useState('AKTIF');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);

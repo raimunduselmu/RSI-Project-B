@@ -205,6 +205,7 @@ export default function StocktakeList() {
     Number(activeStocktake?.ditemukan ?? 0) +
     Number(activeStocktake?.tidak_ditemukan ?? 0);
 
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- fitur disembunyikan (ditunda)
   function updateDraft(
     itemId: string,
     field: keyof ItemDraft,
@@ -278,6 +279,7 @@ export default function StocktakeList() {
         });
       }
       setGDrafts((cur) => {
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars -- fitur disembunyikan (ditunda)
         const { [key]: _drop, ...rest } = cur;
         return rest;
       });
@@ -303,6 +305,7 @@ export default function StocktakeList() {
     try {
       for (const m of members) await api.patch(`/stocktakes/${activeId}/items/${m.item_id}/note`, { note });
       setGDrafts((cur) => {
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars -- fitur disembunyikan (ditunda)
         const { [key]: _drop, ...rest } = cur;
         return rest;
       });
@@ -349,6 +352,7 @@ export default function StocktakeList() {
     }
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- fitur disembunyikan (ditunda)
   async function saveCheck(item: StocktakeItem) {
     const draft = drafts[item.item_id];
 
@@ -393,6 +397,7 @@ export default function StocktakeList() {
     }
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- fitur disembunyikan (ditunda)
   async function saveNote(item: StocktakeItem) {
     const note = drafts[item.item_id]?.note.trim() ?? '';
 

@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { PageHeader } from '@/components/shared/PageHeader';
-import { NumberDot, StatCard } from '@/components/ui';
+import { StatCard } from '@/components/ui';
 
 export interface DashboardPageProps {
   title: ReactNode;
@@ -50,6 +50,7 @@ export interface ListPanelItem {
 }
 
 /** Panel daftar ringkas dengan tautan "Lihat semua". */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- fitur disembunyikan (ditunda)
 export function ListPanel({ title, no, to, items }: { title: string; no?: number; to?: string; items: ListPanelItem[] }) {
   return (
     <section className="glass">

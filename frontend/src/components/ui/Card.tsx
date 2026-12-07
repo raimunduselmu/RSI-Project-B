@@ -13,6 +13,7 @@ interface Props {
 }
 
 /** Panel kaca. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- fitur disembunyikan (ditunda)
 export function Card({ title, no, actions, children, className, flush }: Props) {
   return (
     <section className={cn('glass', className)}>
