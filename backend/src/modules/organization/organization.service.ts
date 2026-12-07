@@ -70,7 +70,9 @@ async function grantOfficerRole(officerId: string, userId: string, tx: Tx) {
      SELECT @u, COALESCE(ps.role_id, dv.role_id), o.officer_id
      FROM officers o JOIN positions ps ON ps.position_id = o.position_id JOIN divisions dv ON dv.division_id = ps.division_id
      WHERE o.officer_id = @o AND COALESCE(ps.role_id, dv.role_id) IS NOT NULL
-       AND NOT EXISTS (SELECT 1 FROM user_roles ur WHERE ur.officer_id = o.officer_id AND ur.revoked_at IS NULL);
+       AND NOT EXISTS (SELECT 1 FROM user_roles ur WHERE ur.officer_id = o.officer_id AND ur.revoked_at IS NULL)
+       -- akun yang sudah punya role yang sama (mis. diberi manual di Manajemen Pengguna) tidak diberi role ganda
+       AND NOT EXISTS (SELECT 1 FROM user_roles ur2 WHERE ur2.user_id = @u AND ur2.role_id = COALESCE(ps.role_id, dv.role_id) AND ur2.revoked_at IS NULL);
      UPDATE users SET is_active = 1, updated_at = SYSUTCDATETIME() WHERE user_id = @u AND is_active = 0;`,
     { o: officerId, u: userId },
     tx,
