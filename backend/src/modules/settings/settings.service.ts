@@ -1,6 +1,7 @@
 // FSD-2.45 — parameter dibaca saat runtime (BR-126); setiap perubahan tercatat di audit_logs lewat trigger (BR-127)
 import type { RoleName } from '../../config/constants.js';
 import { AppError } from '../../lib/AppError.js';
+import { writeAudit } from '../../lib/assetRef.js';
 import { normalizePhone, PHONE_REGEX } from '../../lib/phone.js';
 import { query, withTransaction } from '../../lib/sql.js';
 import { removeFile } from '../../lib/storage.js';
@@ -107,6 +108,7 @@ export async function update(key: string, rawValue: string | undefined, imagePat
     if (found.value_type === 'IMAGE' && found.setting_value) await removeFile(found.setting_value); // gambar lama dibuang
 
     const after = (await rows('WHERE s.setting_key = @key', { key }))[0];
+    await writeAudit({ userId: user.id, username: user.username, action: 'SETTING_UPDATED', resourceType: 'system_settings', resourceId: key, detail: { setting_key: key, value_type: found.value_type }, ip });
     return { ...present(after), preview: await preview(after, value) };
   } catch (e) {
     if (imagePath) await removeFile(imagePath); // simpan gagal → file baru dibuang

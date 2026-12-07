@@ -127,7 +127,7 @@ export default function FormPeminjaman() {
                 items={[
                   { label: type === 'RUANGAN' ? 'Ruangan' : 'Aset', value: place },
                   { label: 'Waktu', value: `${tanggalJam(start)} – ${tanggalJam(end)}` },
-                  { label: 'Nama', value: p.borrower_name || '—' },
+                  { label: 'Nama Lengkap', value: p.borrower_name || '—' },
                   { label: 'Telepon', value: p.borrower_phone || '—' },
                 ]}
               />
@@ -249,7 +249,7 @@ export default function FormPeminjaman() {
         {type === 'RUANGAN' && (
           <label className="flex items-center gap-3 text-sm text-ink/85">
             <input type="checkbox" className="check" checked={facilities} onChange={(e) => setFacilities(e.target.checked)} />
-            Pakai fasilitas tambahan (sound system, proyektor) -- khusus ruangan
+            Pakai fasilitas tambahan (khusus ruangan)
           </label>
         )}
 
