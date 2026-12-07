@@ -4,6 +4,7 @@ import { AppError } from '../../lib/AppError.js';
 import { writeAudit } from '../../lib/assetRef.js';
 import { normalizePhone, PHONE_REGEX } from '../../lib/phone.js';
 import { query, withTransaction } from '../../lib/sql.js';
+import { ensureTemplates } from '../../lib/settings.js';
 import { removeFile } from '../../lib/storage.js';
 import { fillTemplate, waLink } from '../../lib/waLink.js';
 import type { AuthUser } from '../../types/express.js';
@@ -39,6 +40,7 @@ async function rows(where = '', params: Record<string, unknown> = {}) {
 
 /** GET /settings — Admin semua parameter; Bendahara hanya QRIS & tarif (P) */
 export async function list(user: AuthUser) {
+  await ensureTemplates();
   const all = await rows();
   return all.filter((r) => canEdit(user, r.setting_key)).map((r) => ({ ...present(r), editable: true }));
 }

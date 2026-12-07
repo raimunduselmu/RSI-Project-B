@@ -4,10 +4,10 @@ import { AppError, ValidationError } from '../../lib/AppError.js';
 import { loanCancelledByStaff, loanDecision, loanSubmitted } from '../../lib/emailTemplates.js';
 import type { ErrorCode } from '../../lib/errors.js';
 import { notifyRoles, sendEmailLogged } from '../../lib/notify.js';
-import { getSetting } from '../../lib/settings.js';
+import { getSetting, getTemplate } from '../../lib/settings.js';
 import { writeAudit } from '../../lib/assetRef.js';
 import { callProcedure, query, sql } from '../../lib/sql.js';
-import { waLink } from '../../lib/waLink.js';
+import { fillTemplate, waLink } from '../../lib/waLink.js';
 import type { AuthUser } from '../../types/express.js';
 import type { CreateLoanInput, ListLoanQuery, PickupInput, ReturnInput } from './loans.schema.js';
 
@@ -24,7 +24,7 @@ function fail(result: unknown, map: Record<string, [ErrorCode, string?, Record<s
 /** Tautan wa.me ke Sarpras (nomor dari system_settings, AC-14) */
 export async function sarprasWaLink(code: string, name: string) {
   const phone = await getSetting('WA_SARPRAS');
-  return phone ? waLink(phone, `Halo Sarpras KMK UNS, saya ${name} ingin menanyakan pengajuan ${code}.`) : null;
+  return phone ? waLink(phone, fillTemplate(await getTemplate('WA_TEMPLATE_SARPRAS_LOAN'), { nama: name, kode: code })) : null;
 }
 
 /** Ringkasan untuk email: nama ruangan atau daftar aset */
