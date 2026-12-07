@@ -129,8 +129,7 @@ export default function OrganizationPage() {
   /** pengurus yang sedang diubah keterangan masa jabatannya */
   const [editingOfficer, setEditingOfficer] = useState<{ id: string; end: string } | null>(null);
 
-  const [divisionName, setDivisionName] = useState('');
-  const [divisionDescription, setDivisionDescription] = useState('');
+  // DISEMBUNYIKAN: nama & deskripsi divisi diketik manual (kini nama divisi = pilihan dropdown)
   const [divisionRole, setDivisionRole] = useState('');
 
   const [positionKinds, setPositionKinds] = useState<Record<number, 'LEADER' | 'STAFF'>>({});
@@ -368,21 +367,19 @@ export default function OrganizationPage() {
   async function createDivision(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (!divisionName.trim()) {
-      setError('Nama divisi wajib diisi.');
+    if (!divisionRole) {
+      setError('Pilih divisi terlebih dahulu.');
       return;
     }
 
     await runAction(async () => {
       await api.post('/divisions', {
         period_id: Number(selectedPeriodId),
-        division_name: divisionName.trim(),
-        description: divisionDescription || null,
+        division_name: divisionRole,
+        description: null,
         role_name: divisionRole || null,
       });
 
-      setDivisionName('');
-      setDivisionDescription('');
       setDivisionRole('');
     }, 'Divisi berhasil ditambahkan.');
   }
@@ -686,36 +683,18 @@ export default function OrganizationPage() {
       {selectedPeriod && (
         <>
           <Section title="Tambah Divisi">
-            <form onSubmit={createDivision} className="grid gap-3 md:grid-cols-4">
-              <input
-                className={inputClass}
-                placeholder="Nama divisi"
-                value={divisionName}
-                onChange={(event) => setDivisionName(event.target.value)}
-                required
-                disabled={!isEditable}
-              />
-
-              <input
-                className={inputClass}
-                placeholder="Deskripsi (opsional)"
-                value={divisionDescription}
-                onChange={(event) => setDivisionDescription(event.target.value)}
-                disabled={!isEditable}
-              />
+            <form onSubmit={createDivision} className="grid gap-3 md:grid-cols-2">
+              {/* DISEMBUNYIKAN: input nama & deskripsi divisi manual (nama divisi dipilih dari dropdown) */}
 
               <select
                 className={inputClass}
                 value={divisionRole}
-                onChange={(event) => {
-                  const r = event.target.value;
-                  setDivisionRole(r);
-                  if (r && !divisionName.trim()) setDivisionName(r);
-                }}
+                onChange={(event) => setDivisionRole(event.target.value)}
+                required
                 disabled={!isEditable}
                 aria-label="Pilih divisi"
               >
-                <option value="">Pilih divisi (opsional)</option>
+                <option value="">Pilih divisi</option>
                 {ROLES.map((r) => (
                   <option key={r} value={r}>{r}</option>
                 ))}
