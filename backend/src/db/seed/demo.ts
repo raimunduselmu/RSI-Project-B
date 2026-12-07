@@ -17,9 +17,7 @@ const CATEGORIES = [
 ] as const;
 
 const ROOMS = [
-  ['Aula Gereja Kampus', 120, 'Aula utama untuk misa dan kegiatan besar'],
-  ['Ruang Doa', 20, 'Ruang doa dan adorasi'],
-  ['Ruang Rapat KMK', 15, 'Ruang rapat pengurus'],
+  ['Aula Gereja Kampus 1', 120, 'Aula utama untuk misa dan kegiatan besar'],
 ] as const;
 
 // kode, nama, kategori, lokasi, kondisi, status, sumber, donatur, tanggal, nilai
@@ -34,13 +32,13 @@ const ASSETS = [
 
 // Waktu dalam UTC (WIB − 7 jam)
 const LOANS = [
-  { code: 'PJM-201126-004', type: 'RUANGAN', room: 'Aula Gereja Kampus', assets: [], name: 'Budi Santoso', phone: '081234567890', email: 'budi.santoso@gmail.com',
+  { code: 'PJM-201126-004', type: 'RUANGAN', room: 'Aula Gereja Kampus 1', assets: [], name: 'Budi Santoso', phone: '081234567890', email: 'budi.santoso@gmail.com',
     org: 'UKM Paduan Suara Mahasiswa', purpose: 'Latihan gabungan persiapan konser Natal.', start: '2026-11-20T11:00:00Z', end: '2026-11-20T14:00:00Z', fac: 1, status: 'MENUNGGU' },
   { code: 'PJM-181126-003', type: 'ASET', room: null, assets: ['PERA-190626'], name: 'Dimas Pratama', phone: '085600112233', email: 'dimas.bemfmipa@gmail.com',
     org: 'BEM FMIPA', purpose: 'Seminar nasional BEM FMIPA.', start: '2026-11-22T00:00:00Z', end: '2026-11-22T08:00:00Z', fac: 0, status: 'DISETUJUI' },
   { code: 'PJM-151126-002', type: 'ASET', room: null, assets: ['ELEC-120326'], name: 'Rina Hapsari', phone: '082111223344', email: 'rina.hapsari@student.uns.ac.id',
     org: null, purpose: 'Presentasi tugas akhir kelompok doa.', start: '2026-11-16T06:00:00Z', end: '2026-11-16T09:00:00Z', fac: 0, status: 'DIAMBIL' },
-  { code: 'PJM-101126-001', type: 'RUANGAN', room: 'Aula Gereja Kampus', assets: [], name: 'Yosef Kurnia', phone: '087788990011', email: 'teater.uns@gmail.com',
+  { code: 'PJM-101126-001', type: 'RUANGAN', room: 'Aula Gereja Kampus 1', assets: [], name: 'Yosef Kurnia', phone: '087788990011', email: 'teater.uns@gmail.com',
     org: 'UKM Teater', purpose: 'Gladi resik pementasan teater.', start: '2026-11-12T11:00:00Z', end: '2026-11-12T15:00:00Z', fac: 1, status: 'DITOLAK',
     reason: 'Aula dipakai Misa Kampus pada jam yang sama.' },
 ];

@@ -299,9 +299,9 @@ export default function UserList() {
           <Input no={2} label="Username" required maxLength={50} placeholder="mis. agnes.liturgi" value={form.username} onChange={setField('username')} error={fieldErr('username')} />
           <div className="grid grid-cols-2 gap-3">
             <Input label="Email" type="email" value={form.email} onChange={setField('email')} error={fieldErr('email')} />
-            <Input label="Telepon" value={form.phone} onChange={setField('phone')} error={fieldErr('phone')} />
+            {/* DISEMBUNYIKAN (fitur ditunda): Telepon */}
           </div>
-          <Input label="Divisi" maxLength={100} value={form.division} onChange={setField('division')} error={fieldErr('division')} />
+          {/* DISEMBUNYIKAN (fitur ditunda): Divisi (isian manual) */}
           <div className="space-y-1.5">
             <p className="field-label">
               Role <span className="text-rose-600">*</span>

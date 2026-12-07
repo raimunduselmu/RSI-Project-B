@@ -55,6 +55,12 @@ interface DivisionResponse {
   divisions: Division[];
 }
 
+interface LoginAccount {
+  user_id: string;
+  full_name: string;
+  username: string;
+}
+
 interface Member {
   member_id: string;
   full_name: string;
@@ -63,7 +69,6 @@ interface Member {
   status: string;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- fitur disembunyikan (ditunda)
 const ROLES = ['Sarpras', 'PHT', 'Liturgi', 'Bendahara'];
 
 // Jabatan disederhanakan jadi dua pilihan per divisi. Pengurus Harian: Ketua / Wakil Ketua; divisi lain: Kepala Divisi / Staff.
@@ -116,6 +121,9 @@ export default function OrganizationPage() {
   });
   const [officers, setOfficers] = useState<OfficerAssignment[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
+  /** akun login yang bisa ditautkan ke pengurus (dibuat dulu di Manajemen Pengguna) */
+  const [accounts, setAccounts] = useState<LoginAccount[]>([]);
+  const [selectedAccounts, setSelectedAccounts] = useState<Record<number, string>>({});
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -130,8 +138,7 @@ export default function OrganizationPage() {
   /** pengurus yang sedang diubah keterangan masa jabatannya */
   const [editingOfficer, setEditingOfficer] = useState<{ id: string; end: string } | null>(null);
 
-  const [divisionName, setDivisionName] = useState('');
-  const [divisionDescription, setDivisionDescription] = useState('');
+  // DISEMBUNYIKAN: nama & deskripsi divisi diketik manual (kini nama divisi = pilihan dropdown)
   const [divisionRole, setDivisionRole] = useState('');
 
   const [positionKinds, setPositionKinds] = useState<Record<number, 'LEADER' | 'STAFF'>>({});
@@ -178,6 +185,15 @@ export default function OrganizationPage() {
     setMembers(result.data);
   }, []);
 
+  const loadAccounts = useCallback(async () => {
+    try {
+      const result = await api.page<LoginAccount>('/users?is_active=true&page=1&per_page=100');
+      setAccounts(result.data);
+    } catch {
+      setAccounts([]); // hanya Admin yang boleh melihat daftar pengguna
+    }
+  }, []);
+
   const loadStructure = useCallback(async (periodId: string) => {
     if (!periodId) {
       setStructure({ period: null, divisions: [] });
@@ -220,12 +236,13 @@ export default function OrganizationPage() {
       }
 
       await loadMembers();
+      await loadAccounts();
     } catch (err) {
       setError(errorMessage(err));
     } finally {
       setLoading(false);
     }
-  }, [loadPeriods, loadMembers, loadStructure, selectedPeriodId]);
+  }, [loadPeriods, loadMembers, loadAccounts, loadStructure, selectedPeriodId]);
 
   useEffect(() => {
     void refresh();
@@ -369,21 +386,19 @@ export default function OrganizationPage() {
   async function createDivision(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (!divisionName.trim()) {
-      setError('Nama divisi wajib diisi.');
+    if (!divisionRole) {
+      setError('Pilih divisi terlebih dahulu.');
       return;
     }
 
     await runAction(async () => {
       await api.post('/divisions', {
         period_id: Number(selectedPeriodId),
-        division_name: divisionName.trim(),
-        description: divisionDescription || null,
+        division_name: divisionRole,
+        description: null,
         role_name: divisionRole || null,
       });
 
-      setDivisionName('');
-      setDivisionDescription('');
       setDivisionRole('');
     }, 'Divisi berhasil ditambahkan.');
   }
@@ -444,14 +459,22 @@ export default function OrganizationPage() {
       return;
     }
 
+    // Tanggal mulai harus di dalam periode: pakai hari ini bila masuk rentang, jika tidak pakai awal periode
+    const t = today();
+    const pStart = selectedPeriod ? dateValue(selectedPeriod.start_date) : t;
+    const pEnd = selectedPeriod ? dateValue(selectedPeriod.end_date) : t;
+    const startDate = t >= pStart && t <= pEnd ? t : pStart;
+
     await runAction(async () => {
       await api.post('/officers', {
         member_id: memberId,
         position_id: positionId,
-        start_date: today(),
+        ...(selectedAccounts[positionId] ? { user_id: selectedAccounts[positionId] } : {}),
+        start_date: startDate,
       });
 
       setSelectedMembers((old) => ({ ...old, [positionId]: '' }));
+      setSelectedAccounts((old) => ({ ...old, [positionId]: '' }));
     }, 'Pengurus berhasil ditetapkan.');
   }
 
@@ -687,25 +710,22 @@ export default function OrganizationPage() {
       {selectedPeriod && (
         <>
           <Section title="Tambah Divisi">
-            <form onSubmit={createDivision} className="grid gap-3 md:grid-cols-4">
-              <input
+            <form onSubmit={createDivision} className="grid gap-3 md:grid-cols-2">
+              {/* DISEMBUNYIKAN: input nama & deskripsi divisi manual (nama divisi dipilih dari dropdown) */}
+
+              <select
                 className={inputClass}
-                placeholder="Nama divisi"
-                value={divisionName}
-                onChange={(event) => setDivisionName(event.target.value)}
+                value={divisionRole}
+                onChange={(event) => setDivisionRole(event.target.value)}
                 required
                 disabled={!isEditable}
-              />
-
-              <input
-                className={inputClass}
-                placeholder="Deskripsi (opsional)"
-                value={divisionDescription}
-                onChange={(event) => setDivisionDescription(event.target.value)}
-                disabled={!isEditable}
-              />
-
-              {/* DISEMBUNYIKAN: pilihan role khusus divisi (role diatur di modul Manajemen Pengguna) */}
+                aria-label="Pilih divisi"
+              >
+                <option value="">Pilih divisi</option>
+                {ROLES.map((r) => (
+                  <option key={r} value={r}>{r}</option>
+                ))}
+              </select>
 
               <button className={buttonClass} disabled={saving || !isEditable}>
                 Tambah divisi
@@ -860,6 +880,27 @@ export default function OrganizationPage() {
                                     </option>
                                   ))}
                                 </select>
+
+                                {accounts.length > 0 && (
+                                  <select
+                                    className={`${inputClass} min-w-0 flex-1`}
+                                    value={selectedAccounts[position.position_id] ?? ''}
+                                    onChange={(event) =>
+                                      setSelectedAccounts((old) => ({
+                                        ...old,
+                                        [position.position_id]: event.target.value,
+                                      }))
+                                    }
+                                    aria-label="Akun login"
+                                  >
+                                    <option value="">Akun login (buat dulu di Manajemen Pengguna)</option>
+                                    {accounts.map((a) => (
+                                      <option key={a.user_id} value={a.user_id}>
+                                        {a.full_name} ({a.username})
+                                      </option>
+                                    ))}
+                                  </select>
+                                )}
 
                                 <button
                                   className={buttonClass}
