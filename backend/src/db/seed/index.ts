@@ -8,6 +8,7 @@ import { seedDemoOrganization } from './demoOrganization.js';
 import { seedDemoInventory } from './demoInventory.js';
 import { seedDocumentCategories } from './seedDocuments.js';
 import { seedLiturgyRoleTypes } from './seedLiturgy.js';
+import { seedRooms } from './seedRooms.js';
 
 await poolReady;
 await seedRoles();
@@ -16,6 +17,7 @@ await seedSettings();
 await seedWorkflows();
 await seedDocumentCategories();
 await seedLiturgyRoleTypes();
+await seedRooms();
 await seedDemo();
 await seedDemoOrganization();
 await seedDemoInventory();
