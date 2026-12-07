@@ -153,10 +153,10 @@ export default function MemberList() {
             <Input no={3} label="NIM" maxLength={30} value={nim} onChange={(e) => setNim(e.target.value)} error={err('nim_nip')} />
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <Input no={4} label="Telepon" inputMode="tel" placeholder="08xxxxxxxxxx" maxLength={20} value={phone} onChange={(e) => setPhone(e.target.value.replace(/[^\d+\s-]/g, ''))} error={err('phone')} />
-            <Input no={5} label="Tahun Masuk Keumatan" type="number" min={1900} max={new Date().getFullYear()} placeholder="mis. 2024" value={entryYear} onChange={(e) => setEntryYear(e.target.value)} error={err('entry_year')} />
+            {/* DISEMBUNYIKAN (fitur ditunda): Telepon */}
+            <Input no={4} label="Tahun Masuk Keumatan" type="number" min={1900} max={new Date().getFullYear()} placeholder="mis. 2024" value={entryYear} onChange={(e) => setEntryYear(e.target.value)} error={err('entry_year')} />
           </div>
-          <Input no={6} label="Email (opsional)" type="email" value={email} onChange={(e) => setEmail(e.target.value)} error={err('email')} />
+          <Input no={5} label="Email (opsional)" type="email" value={email} onChange={(e) => setEmail(e.target.value)} error={err('email')} />
           {/* DISEMBUNYIKAN (fitur ditunda): Status Keaktifan (default AKTIF) */}
           {/* DISEMBUNYIKAN (fitur ditunda): persetujuan UU PDP dan direktori internal. Data tersimpan dengan consent_given=true, show_in_directory=false. */}
         </>
