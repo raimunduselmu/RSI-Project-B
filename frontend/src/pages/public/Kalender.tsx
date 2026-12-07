@@ -91,7 +91,6 @@ export default function Kalender() {
       <div className="mb-8">
         <div className="mb-2 flex items-center gap-3">
           <span className="eyebrow">Layanan publik</span>
-          <span className="rounded-full border border-slate-900/[0.14] px-2 py-0.5 font-mono text-[10px] text-ink/60">SCR-08</span>
         </div>
         <h1>Kalender & Ketersediaan</h1>
         <p className="mt-1.5 text-sm text-ink/75">Jadwal yang sudah disetujui dan jadwal ibadah terbit. Dapat dibuka tanpa login.</p>

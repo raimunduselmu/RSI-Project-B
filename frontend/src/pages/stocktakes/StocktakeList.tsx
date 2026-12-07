@@ -82,7 +82,7 @@ function createDraft(item: StocktakeItem): ItemDraft {
           ? 'true'
           : 'false',
     actual_location: item.actual_location ?? item.recorded_location ?? '',
-    actual_condition: item.actual_condition ?? item.recorded_condition ?? '',
+    actual_condition: item.actual_condition ?? '',
     note: item.note ?? '',
   };
 }
@@ -96,6 +96,8 @@ export default function StocktakeList() {
   const [search, setSearch] = useState('');
   const [itemState, setItemState] = useState<ItemState | ''>('');
   const [drafts, setDrafts] = useState<Record<string, ItemDraft>>({});
+  /** draf per kelompok barang (kunci: nama|kategori|lokasi) */
+  const [gDrafts, setGDrafts] = useState<Record<string, ItemDraft>>({});
   const [loading, setLoading] = useState(true);
   const [loadingItems, setLoadingItems] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -203,6 +205,7 @@ export default function StocktakeList() {
     Number(activeStocktake?.ditemukan ?? 0) +
     Number(activeStocktake?.tidak_ditemukan ?? 0);
 
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- fitur disembunyikan (ditunda)
   function updateDraft(
     itemId: string,
     field: keyof ItemDraft,
@@ -220,6 +223,100 @@ export default function StocktakeList() {
         [field]: value,
       },
     }));
+  }
+
+  const gKeyOf = (it: StocktakeItem) => `${it.asset_name}|${it.category_name}|${it.recorded_location ?? ''}`;
+  const groups = useMemo(() => {
+    const map = new Map<string, StocktakeItem[]>();
+    for (const it of items) {
+      const k = gKeyOf(it);
+      map.set(k, [...(map.get(k) ?? []), it]);
+    }
+    return [...map.entries()].map(([key, members]) => ({ key, members }));
+  }, [items]);
+
+  function groupDraft(members: StocktakeItem[], key: string): ItemDraft {
+    if (gDrafts[key]) return gDrafts[key];
+    const rep = members[0];
+    const allChecked = members.every((m) => m.found !== null);
+    const sameCond = members.every((m) => (m.actual_condition ?? '') === (members[0].actual_condition ?? ''));
+    return {
+      found: allChecked && members.every((m) => m.found === members[0].found) ? (members[0].found ? 'true' : 'false') : '',
+      actual_location: rep.actual_location ?? rep.recorded_location ?? '',
+      actual_condition: allChecked && sameCond ? (rep.actual_condition ?? '') : '',
+      note: members.length === 1 ? rep.note ?? '' : '',
+    };
+  }
+
+  function updateGroupDraft(members: StocktakeItem[], key: string, field: keyof ItemDraft, value: string) {
+    setGDrafts((cur) => ({ ...cur, [key]: { ...groupDraft(members, key), ...cur[key], [field]: value } }));
+  }
+
+  async function saveGroupCheck(members: StocktakeItem[], key: string) {
+    const draft = groupDraft(members, key);
+    if (draft.found === '') {
+      setError('Pilih terlebih dahulu apakah aset ditemukan atau tidak.');
+      return;
+    }
+    if (draft.found === 'true' && !draft.actual_condition) {
+      setError('Kondisi aktual wajib dipilih.');
+      return;
+    }
+    if (draft.found === 'false' && !draft.note.trim()) {
+      setError('Aset yang tidak ditemukan wajib diberi catatan.');
+      return;
+    }
+    setError('');
+    setNotice('');
+    setSavingItemId(key);
+    try {
+      for (const m of members) {
+        await api.patch(`/stocktakes/${activeId}/items/${m.item_id}`, {
+          found: draft.found === 'true',
+          actual_location: draft.found === 'true' ? draft.actual_location.trim() || undefined : undefined,
+          actual_condition: draft.found === 'true' ? draft.actual_condition || undefined : undefined,
+          note: draft.note.trim() || undefined,
+        });
+      }
+      setGDrafts((cur) => {
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars -- fitur disembunyikan (ditunda)
+        const { [key]: _drop, ...rest } = cur;
+        return rest;
+      });
+      await loadItems();
+      await loadPeriods();
+      setNotice(`Hasil pemeriksaan ${members[0].asset_name}${members.length > 1 ? ` (${members.length} unit)` : ''} berhasil disimpan.`);
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, 'Gagal menyimpan hasil pemeriksaan.'));
+    } finally {
+      setSavingItemId('');
+    }
+  }
+
+  async function saveGroupNote(members: StocktakeItem[], key: string) {
+    const note = groupDraft(members, key).note.trim();
+    if (note.length < 3) {
+      setError('Catatan minimal 3 karakter.');
+      return;
+    }
+    setError('');
+    setNotice('');
+    setSavingNoteId(key);
+    try {
+      for (const m of members) await api.patch(`/stocktakes/${activeId}/items/${m.item_id}/note`, { note });
+      setGDrafts((cur) => {
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars -- fitur disembunyikan (ditunda)
+        const { [key]: _drop, ...rest } = cur;
+        return rest;
+      });
+      await loadItems();
+      await loadPeriods();
+      setNotice(`Catatan untuk ${members[0].asset_name} berhasil disimpan.`);
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, 'Gagal menyimpan catatan aset.'));
+    } finally {
+      setSavingNoteId('');
+    }
   }
 
   async function handleCreate(event: FormEvent<HTMLFormElement>) {
@@ -255,6 +352,7 @@ export default function StocktakeList() {
     }
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- fitur disembunyikan (ditunda)
   async function saveCheck(item: StocktakeItem) {
     const draft = drafts[item.item_id];
 
@@ -299,6 +397,7 @@ export default function StocktakeList() {
     }
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- fitur disembunyikan (ditunda)
   async function saveNote(item: StocktakeItem) {
     const note = drafts[item.item_id]?.note.trim() ?? '';
 
@@ -691,104 +790,91 @@ export default function StocktakeList() {
             </p>
           ) : (
             <div className="space-y-4">
-              {items.map((item) => {
-                const draft = drafts[item.item_id] ?? createDraft(item);
-                const isSaving = savingItemId === item.item_id;
-                const isSavingNote = savingNoteId === item.item_id;
+              {groups.map(({ key, members }) => {
+                const rep = members[0];
+                const draft = groupDraft(members, key);
+                const isSaving = savingItemId === key;
+                const isSavingNote = savingNoteId === key;
+                const n = members.length;
+                const nFound = members.filter((m) => m.found === true).length;
+                const nMissing = members.filter((m) => m.found === false).length;
+                const nChecked = nFound + nMissing;
+                const conds = [...new Set(members.map((m) => m.recorded_condition || '-'))];
+                const codes = n > 1 ? `${rep.asset_code} … ${members[n - 1].asset_code}` : rep.asset_code;
+                const diff = members.some((m) => m.has_difference);
+                const badge =
+                  nChecked === n
+                    ? nMissing === 0
+                      ? ['bg-green-100 text-green-800', 'Ditemukan']
+                      : nFound === 0
+                        ? ['bg-red-100 text-red-800', 'Tidak Ditemukan']
+                        : ['bg-amber-100 text-amber-800', `${nFound} ditemukan, ${nMissing} hilang`]
+                    : nChecked > 0
+                      ? ['bg-amber-100 text-amber-800', `Diperiksa ${nChecked}/${n}`]
+                      : members.every((m) => m.note)
+                        ? ['bg-stone-200 text-stone-700', 'Diberi Catatan']
+                        : ['bg-amber-100 text-amber-800', 'Belum Diperiksa'];
 
                 return (
-                  <div
-                    key={item.item_id}
-                    className="rounded-lg border border-stone-200 p-4"
-                  >
+                  <div key={key} className="rounded-lg border border-stone-200 p-4">
                     <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
                       <div>
                         <p className="font-semibold text-stone-800">
-                          {item.asset_name}
+                          {rep.asset_name}
+                          {n > 1 && <span className="ml-1 text-ember-700">{n}</span>}
                         </p>
                         <p className="text-xs text-stone-500">
-                          {item.asset_code} · {item.category_name}
+                          {codes} · {rep.category_name}
                         </p>
                         <p className="mt-1 text-xs text-stone-500">
-                          Lokasi tercatat: {item.recorded_location || 'Belum diisi'}
+                          Lokasi tercatat: {rep.recorded_location || 'Belum diisi'}
                         </p>
                         <p className="text-xs text-stone-500">
-                          Kondisi tercatat: {item.recorded_condition || '-'}
+                          Kondisi tercatat: {conds.join(', ')}
                         </p>
                       </div>
-
-                      <span
-                        className={`rounded-full px-2.5 py-1 text-xs font-medium ${
-                          item.found === true
-                            ? 'bg-green-100 text-green-800'
-                            : item.found === false
-                              ? 'bg-red-100 text-red-800'
-                              : item.note
-                                ? 'bg-stone-200 text-stone-700'
-                                : 'bg-amber-100 text-amber-800'
-                        }`}
-                      >
-                        {item.found === true
-                          ? 'Ditemukan'
-                          : item.found === false
-                            ? 'Tidak Ditemukan'
-                            : item.note
-                              ? 'Diberi Catatan'
-                              : 'Belum Diperiksa'}
-                      </span>
+                      <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${badge[0]}`}>{badge[1]}</span>
                     </div>
 
-                    {item.has_difference ? (
+                    {diff ? (
                       <p className="mb-3 rounded-md bg-amber-50 p-2 text-xs text-amber-800">
                         Terdapat perbedaan antara data aset dan hasil pemeriksaan fisik.
                       </p>
                     ) : null}
 
-                    {item.checked_by_name && (
+                    {rep.checked_by_name && (
                       <p className="mb-3 text-xs text-stone-500">
-                        Diperiksa oleh {item.checked_by_name}
-                        {item.checked_at
-                          ? ` · ${formatDate(item.checked_at)}`
-                          : ''}
+                        Diperiksa oleh {rep.checked_by_name}
+                        {rep.checked_at ? ` · ${formatDate(rep.checked_at)}` : ''}
                       </p>
                     )}
 
                     {isOpen && (
                       <div className="grid gap-3 md:grid-cols-2">
                         <div>
-                          <label
-                            htmlFor={`found-${item.item_id}`}
-                            className="mb-1 block text-xs font-medium text-stone-700"
-                          >
-                            Hasil Pemeriksaan
+                          <label htmlFor={`found-${key}`} className="mb-1 block text-xs font-medium text-stone-700">
+                            Hasil Pemeriksaan{n > 1 ? ` (berlaku untuk ${n} unit)` : ''}
                           </label>
                           <select
-                            id={`found-${item.item_id}`}
+                            id={`found-${key}`}
                             value={draft.found}
-                            onChange={(event) =>
-                              updateDraft(item.item_id, 'found', event.target.value)
-                            }
+                            onChange={(event) => updateGroupDraft(members, key, 'found', event.target.value)}
                             className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
                           >
                             <option value="">Pilih hasil</option>
-                            <option value="true">Aset Ditemukan</option>
-                            <option value="false">Aset Tidak Ditemukan</option>
+                            <option value="true">{n > 1 ? `Semua ${n} unit ditemukan` : 'Aset Ditemukan'}</option>
+                            <option value="false">{n > 1 ? `Semua ${n} unit tidak ditemukan` : 'Aset Tidak Ditemukan'}</option>
                           </select>
                         </div>
 
                         <div>
-                          <label
-                            htmlFor={`location-${item.item_id}`}
-                            className="mb-1 block text-xs font-medium text-stone-700"
-                          >
+                          <label htmlFor={`location-${key}`} className="mb-1 block text-xs font-medium text-stone-700">
                             Lokasi Aktual
                           </label>
                           <input
-                            id={`location-${item.item_id}`}
+                            id={`location-${key}`}
                             value={draft.actual_location}
-                            onChange={(event) =>
-                              updateDraft(item.item_id, 'actual_location', event.target.value)
-                            }
+                            onChange={(event) => updateGroupDraft(members, key, 'actual_location', event.target.value)}
                             maxLength={100}
                             disabled={draft.found === 'false'}
                             placeholder="Lokasi aset saat diperiksa"
@@ -797,22 +883,18 @@ export default function StocktakeList() {
                         </div>
 
                         <div>
-                          <label
-                            htmlFor={`condition-${item.item_id}`}
-                            className="mb-1 block text-xs font-medium text-stone-700"
-                          >
-                            Kondisi Aktual
+                          <label htmlFor={`condition-${key}`} className="mb-1 block text-xs font-medium text-stone-700">
+                            Kondisi Aktual <span className="text-rose-600">*</span>
                           </label>
                           <select
-                            id={`condition-${item.item_id}`}
+                            id={`condition-${key}`}
                             value={draft.actual_condition}
-                            onChange={(event) =>
-                              updateDraft(item.item_id, 'actual_condition', event.target.value)
-                            }
+                            onChange={(event) => updateGroupDraft(members, key, 'actual_condition', event.target.value)}
                             disabled={draft.found === 'false'}
+                            required={draft.found === 'true'}
                             className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm disabled:bg-stone-100"
                           >
-                            <option value="">Sama dengan kondisi tercatat</option>
+                            <option value="">Pilih kondisi</option>
                             <option value="BAIK">Baik</option>
                             <option value="RUSAK_RINGAN">Rusak Ringan</option>
                             <option value="RUSAK_BERAT">Rusak Berat</option>
@@ -820,18 +902,13 @@ export default function StocktakeList() {
                         </div>
 
                         <div>
-                          <label
-                            htmlFor={`note-${item.item_id}`}
-                            className="mb-1 block text-xs font-medium text-stone-700"
-                          >
+                          <label htmlFor={`note-${key}`} className="mb-1 block text-xs font-medium text-stone-700">
                             Catatan
                           </label>
                           <input
-                            id={`note-${item.item_id}`}
+                            id={`note-${key}`}
                             value={draft.note}
-                            onChange={(event) =>
-                              updateDraft(item.item_id, 'note', event.target.value)
-                            }
+                            onChange={(event) => updateGroupDraft(members, key, 'note', event.target.value)}
                             maxLength={1000}
                             placeholder="Catatan hasil pemeriksaan..."
                             className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
@@ -840,17 +917,15 @@ export default function StocktakeList() {
                       </div>
                     )}
 
-                    {item.note && !isOpen && (
-                      <p className="mt-2 text-sm text-stone-600">
-                        Catatan: {item.note}
-                      </p>
+                    {n === 1 && rep.note && !isOpen && (
+                      <p className="mt-2 text-sm text-stone-600">Catatan: {rep.note}</p>
                     )}
 
                     {isOpen && (
                       <div className="mt-3 flex flex-wrap justify-end gap-2">
                         <button
                           type="button"
-                          onClick={() => saveNote(item)}
+                          onClick={() => saveGroupNote(members, key)}
                           disabled={isSavingNote || draft.note.trim().length < 3}
                           className="rounded-lg border border-stone-300 px-3 py-2 text-xs font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-50"
                         >
@@ -859,8 +934,8 @@ export default function StocktakeList() {
 
                         <button
                           type="button"
-                          onClick={() => saveCheck(item)}
-                          disabled={isSaving || !draft.found}
+                          onClick={() => saveGroupCheck(members, key)}
+                          disabled={isSaving || !draft.found || (draft.found === 'true' && !draft.actual_condition)}
                           className="rounded-lg bg-ember-500 px-3 py-2 text-xs font-semibold text-white hover:bg-ember-600 disabled:opacity-50"
                         >
                           {isSaving ? 'Menyimpan...' : 'Simpan Hasil Pemeriksaan'}

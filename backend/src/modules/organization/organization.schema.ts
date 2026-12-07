@@ -69,8 +69,9 @@ export const updateOfficerSchema = z
   .object({
     end_date: date.nullable().optional(), // isi = akhiri jabatan
     user_id: z.string().uuid().optional(), // tautkan akun bila sebelumnya kosong
+    cancel: z.boolean().optional(), // batalkan penetapan (salah pilih orang): jabatan dianggap tidak pernah berlaku
   })
-  .refine((d) => d.end_date !== undefined || d.user_id !== undefined, 'Tidak ada data yang diubah');
+  .refine((d) => d.end_date !== undefined || d.user_id !== undefined || d.cancel === true, 'Tidak ada data yang diubah');
 
 export type CreatePeriodInput = z.infer<typeof createPeriodSchema>;
 export type UpdatePeriodInput = z.infer<typeof updatePeriodSchema>;

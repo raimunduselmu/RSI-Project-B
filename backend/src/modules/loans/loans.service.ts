@@ -4,10 +4,10 @@ import { AppError, ValidationError } from '../../lib/AppError.js';
 import { loanCancelledByStaff, loanDecision, loanSubmitted } from '../../lib/emailTemplates.js';
 import type { ErrorCode } from '../../lib/errors.js';
 import { notifyRoles, sendEmailLogged } from '../../lib/notify.js';
-import { getSetting } from '../../lib/settings.js';
+import { getSetting, getTemplate } from '../../lib/settings.js';
 import { writeAudit } from '../../lib/assetRef.js';
 import { callProcedure, query, sql } from '../../lib/sql.js';
-import { waLink } from '../../lib/waLink.js';
+import { fillTemplate, waLink } from '../../lib/waLink.js';
 import type { AuthUser } from '../../types/express.js';
 import type { CreateLoanInput, ListLoanQuery, PickupInput, ReturnInput } from './loans.schema.js';
 
@@ -24,7 +24,7 @@ function fail(result: unknown, map: Record<string, [ErrorCode, string?, Record<s
 /** Tautan wa.me ke Sarpras (nomor dari system_settings, AC-14) */
 export async function sarprasWaLink(code: string, name: string) {
   const phone = await getSetting('WA_SARPRAS');
-  return phone ? waLink(phone, `Halo Sarpras KMK UNS, saya ${name} ingin menanyakan pengajuan ${code}.`) : null;
+  return phone ? waLink(phone, fillTemplate(await getTemplate('WA_TEMPLATE_SARPRAS_LOAN'), { nama: name, kode: code })) : null;
 }
 
 /** Ringkasan untuk email: nama ruangan atau daftar aset */
@@ -116,7 +116,7 @@ export async function list(q: ListLoanQuery, page: number, perPage: number) {
   const w = where.length ? `WHERE ${where.join(' AND ')}` : '';
   const rows = await query(
     `SELECT lr.loan_id, lr.loan_code, lr.request_type, lr.borrower_name, lr.borrower_org, lr.room_id, r.room_name,
-            (SELECT STRING_AGG(a.asset_name, N', ') FROM loan_items li JOIN assets a ON a.asset_id = li.asset_id WHERE li.loan_id = lr.loan_id) AS asset_names,
+            (SELECT STRING_AGG(g.label, N', ') FROM (SELECT a.asset_name + CASE WHEN COUNT(*) > 1 THEN N' (' + CAST(COUNT(*) AS NVARCHAR(10)) + N'x)' ELSE N'' END AS label FROM loan_items li JOIN assets a ON a.asset_id = li.asset_id WHERE li.loan_id = lr.loan_id GROUP BY a.asset_name) g) AS asset_names,
             lr.use_facilities, lr.start_at, lr.end_at, lr.status, lr.created_at
      FROM loan_requests lr LEFT JOIN rooms r ON r.room_id = lr.room_id
      ${w}

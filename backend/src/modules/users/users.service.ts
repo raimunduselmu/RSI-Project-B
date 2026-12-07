@@ -2,6 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import type { ROLES } from '../../config/constants.js';
 import { AppError } from '../../lib/AppError.js';
+import { writeAudit } from '../../lib/assetRef.js';
 import { hashPassword, tempPassword } from '../../lib/password.js';
 import { isUniqueViolation, query, withTransaction } from '../../lib/sql.js';
 import type { AuthUser } from '../../types/express.js';
@@ -153,5 +154,6 @@ export async function resetPassword(id: string, user: AuthUser, ip?: string) {
       tx,
     ),
   );
+  await writeAudit({ userId: user.id, username: user.username, action: 'PASSWORD_RESET_BY_ADMIN', resourceType: 'users', resourceId: id, ip });
   return { temporary_password: temp };
 }

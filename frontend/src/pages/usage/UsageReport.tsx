@@ -5,7 +5,9 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { FormGrid, FormPage, FormSection } from '@/components/templates';
 import { Alert, Input, Select } from '@/components/ui';
+import { qs, usePaged } from '@/hooks/usePaged';
 import { api } from '@/lib/api';
+import type { AssetGroup } from '@/lib/types';
 import UsageActive from './UsageActive';
 
 interface Room {
@@ -14,13 +16,6 @@ interface Room {
   capacity: number | null;
   description: string | null;
   is_active: boolean;
-}
-
-interface AssetOption {
-  asset_id: string;
-  asset_code: string;
-  asset_name: string;
-  status: string;
 }
 
 interface Leader {
@@ -38,7 +33,6 @@ interface UsageReportForm {
   division: string;
   activityName: string;
   room: string;
-  assets: string[];
   startTime: string;
   endTime: string;
 }
@@ -49,7 +43,6 @@ const INITIAL_FORM: UsageReportForm = {
   division: '',
   activityName: '',
   room: '',
-  assets: [],
   startTime: '',
   endTime: '',
 };
@@ -69,10 +62,13 @@ export default function UsageReport() {
 
   const [form, setForm] = useState<UsageReportForm>(INITIAL_FORM);
   const [rooms, setRooms] = useState<Room[]>([]);
-  const [assets, setAssets] = useState<AssetOption[]>([]);
   const [leaders, setLeaders] = useState<Leader[]>([]);
   const [leaderId, setLeaderId] = useState('');
   const [assetQuery, setAssetQuery] = useState('');
+  /** jumlah dipakai per jenis barang, kunci: nama|kategori|lokasi */
+  const [qtys, setQtys] = useState<Record<string, number>>({});
+  const { rows: groups } = usePaged<AssetGroup>(`/assets/groups${qs({ per_page: 100 })}`);
+  const gKey = (g: AssetGroup) => `${g.asset_name}|${g.category_id}|${g.location_text}`;
   const [loadingOptions, setLoadingOptions] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState('');
@@ -87,18 +83,14 @@ export default function UsageReport() {
       setError('');
 
       try {
-        const [roomData, assetPage, officerData] = await Promise.all([
+        const [roomData, officerData] = await Promise.all([
           api.get<Room[]>('/rooms'),
-          api.page<AssetOption>(
-            '/assets?status=TERSEDIA&page=1&per_page=100',
-          ),
           api.get<Leader[]>('/officers').catch(() => [] as Leader[]),
         ]);
 
         if (!active) return;
 
         setRooms(roomData);
-        setAssets(assetPage.data);
         setLeaders(officerData.filter((o) => o.is_leader && o.is_active));
       } catch (err) {
         if (active) {
@@ -138,14 +130,9 @@ export default function UsageReport() {
     }));
   }
 
-  function toggleAsset(id: string) {
-    setForm((current) => ({
-      ...current,
-      assets: current.assets.includes(id) ? current.assets.filter((a) => a !== id) : [...current.assets, id],
-    }));
-  }
-
-  const filteredAssets = assets.filter((a) => `${a.asset_code} ${a.asset_name}`.toLowerCase().includes(assetQuery.trim().toLowerCase()));
+  const chosenGroups = groups.filter((g) => (qtys[gKey(g)] ?? 0) > 0);
+  const totalChosen = chosenGroups.reduce((n, g) => n + (qtys[gKey(g)] ?? 0), 0);
+  const filteredGroups = groups.filter((g) => `${g.first_code} ${g.asset_name}`.toLowerCase().includes(assetQuery.trim().toLowerCase()));
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -202,7 +189,7 @@ export default function UsageReport() {
       return;
     }
 
-    if (!form.room && form.assets.length === 0) {
+    if (!form.room && chosenGroups.length === 0) {
       setError('Pilih ruangan atau minimal satu aset yang digunakan.');
       return;
     }
@@ -213,7 +200,7 @@ export default function UsageReport() {
       division: form.division.trim(),
       activity_name: form.activityName.trim(),
       room_id: form.room ? Number(form.room) : null,
-      asset_ids: form.assets,
+      asset_groups: chosenGroups.map((g) => ({ asset_name: g.asset_name, category_id: g.category_id, location_text: g.location_text, qty: qtys[gKey(g)] })),
       start_at: startDate.toISOString(),
       planned_end_at: endDate.toISOString(),
     };
@@ -227,6 +214,7 @@ export default function UsageReport() {
       setForm(INITIAL_FORM);
       setLeaderId('');
       setAssetQuery('');
+      setQtys({});
       setListKey((k) => k + 1);
     } catch (err) {
       setError(getErrorMessage(err));
@@ -318,28 +306,48 @@ export default function UsageReport() {
 
           <div className="space-y-2">
             <label className="block text-sm font-medium text-stone-700">
-              Aset Dipakai {form.assets.length > 0 && <span className="text-ember-700">({form.assets.length} dipilih)</span>}
+              Aset Dipakai {totalChosen > 0 && <span className="text-ember-700">({totalChosen} unit dipilih)</span>}
             </label>
 
             <input
               className="field w-full"
-              placeholder="Cari kode atau nama aset"
+              placeholder="Cari nama aset"
               value={assetQuery}
               onChange={(event) => setAssetQuery(event.target.value)}
               disabled={loadingOptions}
             />
 
             <div className="max-h-48 space-y-1 overflow-y-auto rounded-xl border border-slate-900/[0.08] bg-white p-2">
-              {filteredAssets.length === 0 ? (
+              {filteredGroups.length === 0 ? (
                 <p className="px-2 py-3 text-center text-xs text-stone-500">{loadingOptions ? 'Memuat…' : 'Aset tidak ditemukan.'}</p>
               ) : (
-                filteredAssets.map((asset) => (
-                  <label key={asset.asset_id} className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-1.5 text-sm text-ink/85 hover:bg-ember-50">
-                    <input type="checkbox" className="check" checked={form.assets.includes(asset.asset_id)} onChange={() => toggleAsset(asset.asset_id)} />
-                    <span className="font-mono text-xs text-ink/55">{asset.asset_code}</span>
-                    <span>{asset.asset_name}</span>
-                  </label>
-                ))
+                filteredGroups.map((g) => {
+                  const k = gKey(g);
+                  const disabled = g.tersedia === 0;
+                  return (
+                    <div key={k} className={`flex items-center gap-3 rounded-lg px-2 py-1.5 text-sm text-ink/85 ${disabled ? 'opacity-50' : ''}`}>
+                      <span className="flex-1">
+                        {g.asset_name}
+                        <span className="ml-2 text-xs text-ink/50">{g.location_text}</span>
+                      </span>
+                      <span className="font-mono text-[11px] text-ink/60">tersedia {g.tersedia}</span>
+                      <input
+                        type="number"
+                        min={0}
+                        max={g.tersedia}
+                        disabled={disabled}
+                        aria-label={`Jumlah ${g.asset_name}`}
+                        className="field w-20 text-right"
+                        value={qtys[k] ?? ''}
+                        placeholder="0"
+                        onChange={(e) => {
+                          const n = Math.max(0, Math.min(g.tersedia, Math.floor(Number(e.target.value) || 0)));
+                          setQtys((o) => ({ ...o, [k]: n }));
+                        }}
+                      />
+                    </div>
+                  );
+                })
               )}
             </div>
           </div>
@@ -351,7 +359,7 @@ export default function UsageReport() {
           </p>
         )}
 
-        {!loadingOptions && rooms.length === 0 && assets.length === 0 && (
+        {!loadingOptions && rooms.length === 0 && groups.length === 0 && (
           <Alert tone="warning">
             Belum ada ruangan atau aset tersedia untuk dipilih.
           </Alert>

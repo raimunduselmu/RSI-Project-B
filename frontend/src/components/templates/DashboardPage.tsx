@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { PageHeader } from '@/components/shared/PageHeader';
-import { NumberDot, StatCard } from '@/components/ui';
+import { StatCard } from '@/components/ui';
 
 export interface DashboardPageProps {
   title: ReactNode;
@@ -28,7 +28,6 @@ export function DashboardPage(p: DashboardPageProps) {
       {p.topSlot && <div className="mb-6">{p.topSlot}</div>}
       {p.statsTitle && (
         <p className="mb-3 flex items-center gap-2 text-sm font-semibold text-ink">
-          <NumberDot n={1} />
           {p.statsTitle}
         </p>
       )}
@@ -51,12 +50,12 @@ export interface ListPanelItem {
 }
 
 /** Panel daftar ringkas dengan tautan "Lihat semua". */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- fitur disembunyikan (ditunda)
 export function ListPanel({ title, no, to, items }: { title: string; no?: number; to?: string; items: ListPanelItem[] }) {
   return (
     <section className="glass">
       <div className="flex items-center justify-between border-b border-slate-900/[0.08] px-5 py-4">
         <h2 className="flex items-center gap-2">
-          {no !== undefined && <NumberDot n={no} />}
           {title}
         </h2>
         {to && (
