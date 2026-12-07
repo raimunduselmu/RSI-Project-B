@@ -269,7 +269,7 @@ export default function EventList() {
             </fieldset>
             <div className="flex flex-wrap justify-between gap-2">
               <div className="flex gap-2">
-                <Button variant="secondary" icon="clipboard" onClick={() => nav('/borrow')}>Ajukan Ruangan/Aset</Button>
+                {/* DISEMBUNYIKAN (fitur ditunda): tombol Ajukan Ruangan/Aset */}
                 <Button variant="ghost" onClick={() => setEditing(null)}>Tutup</Button>
               </div>
               {canManage && !locked && <Button type="submit" loading={busy}>Simpan Kegiatan</Button>}

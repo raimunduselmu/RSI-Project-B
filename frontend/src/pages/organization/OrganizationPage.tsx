@@ -468,6 +468,16 @@ export default function OrganizationPage() {
     }, 'Masa jabatan berhasil diakhiri.');
   }
 
+  async function cancelOfficer(officer: OfficerAssignment) {
+    if (!window.confirm(
+      `Batalkan penetapan ${officer.full_name} sebagai ${officer.position_name}? Gunakan ini jika salah memilih orang; jabatan akan kosong kembali dan Anda bisa memilih orang yang benar.`,
+    )) return;
+
+    await runAction(async () => {
+      await api.patch(`/officers/${officer.officer_id}`, { cancel: true });
+    }, 'Penetapan dibatalkan. Silakan pilih pengurus yang benar.');
+  }
+
   if (loading) {
     return (
       <div className="p-6 text-sm text-stone-500">
@@ -724,7 +734,8 @@ export default function OrganizationPage() {
 
                     <div className="mt-4 space-y-3">
                       {division.positions.map((position) => {
-                        const assigned = position.officers ?? [];
+                        // penetapan yang dibatalkan (end_date < start_date) tidak ditampilkan
+                        const assigned = (position.officers ?? []).filter((o) => !o.end_date || o.end_date >= o.start_date);
 
                         return (
                           <div
@@ -767,14 +778,24 @@ export default function OrganizationPage() {
                                     </div>
 
                                     {isEditable && officer.is_active && (
-                                      <button
-                                        type="button"
-                                        className="text-xs font-medium text-red-700 hover:underline"
-                                        onClick={() => void endOfficer(officer)}
-                                        disabled={saving}
-                                      >
-                                        Akhiri jabatan
-                                      </button>
+                                      <div className="flex gap-3">
+                                        <button
+                                          type="button"
+                                          className="text-xs font-medium text-ember-700 hover:underline"
+                                          onClick={() => void cancelOfficer(officer)}
+                                          disabled={saving}
+                                        >
+                                          Batal pilih
+                                        </button>
+                                        <button
+                                          type="button"
+                                          className="text-xs font-medium text-red-700 hover:underline"
+                                          onClick={() => void endOfficer(officer)}
+                                          disabled={saving}
+                                        >
+                                          Akhiri jabatan
+                                        </button>
+                                      </div>
                                     )}
                                   </div>
                                 ))}
