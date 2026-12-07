@@ -25,8 +25,8 @@ export const loanSubmitted = (l: LoanMail, statusUrl: string) => ({
   html: wrap('Pengajuan peminjaman diterima', `
     <p>Halo ${esc(l.borrower_name)},</p>
     <p>Pengajuan Anda sudah kami terima dan menunggu persetujuan Sarpras.</p>
-    <p><b>Kode lacak:</b> <span style="font-family:monospace;font-size:18px">${l.loan_code}</span><br/>
-       <b>Yang dipinjam:</b> ${esc(l.place)}<br/>
+    <p><b>Kode lacak:</b> <span style="font-family:monospace;font-size:14px;font-weight:bold">${l.loan_code}</span><br/>
+       <b>Dipinjam:</b> ${esc(l.place)}<br/>
        <b>Waktu:</b> ${fmt(l.start_at)} – ${fmt(l.end_at)}</p>
     <p>Pantau status di <a href="${statusUrl}">${statusUrl}</a> dengan kode lacak dan nomor telepon Anda.</p>`),
 });
