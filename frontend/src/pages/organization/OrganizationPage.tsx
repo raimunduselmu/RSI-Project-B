@@ -459,12 +459,18 @@ export default function OrganizationPage() {
       return;
     }
 
+    // Tanggal mulai harus di dalam periode: pakai hari ini bila masuk rentang, jika tidak pakai awal periode
+    const t = today();
+    const pStart = selectedPeriod ? dateValue(selectedPeriod.start_date) : t;
+    const pEnd = selectedPeriod ? dateValue(selectedPeriod.end_date) : t;
+    const startDate = t >= pStart && t <= pEnd ? t : pStart;
+
     await runAction(async () => {
       await api.post('/officers', {
         member_id: memberId,
         position_id: positionId,
         ...(selectedAccounts[positionId] ? { user_id: selectedAccounts[positionId] } : {}),
-        start_date: today(),
+        start_date: startDate,
       });
 
       setSelectedMembers((old) => ({ ...old, [positionId]: '' }));
