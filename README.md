@@ -16,7 +16,6 @@ Situs publik: <https://icms-kmk.vercel.app>
 | Administrasi | Pengumuman, dokumen dan arsip, workflow persetujuan, pengguna, audit log, pengaturan |
 | Publik (tanpa login) | Kalender, form peminjaman, transparansi donatur, cek status pengajuan, jadwal ibadah, daftar kegiatan |
 
-Fitur yang disembunyikan karena ditunda (kodenya masih ada): cetak label aset, serah terima jabatan, petugas liturgi, dokumen aset, kanal email pengumuman, consent dan direktori umat.
 
 ## Peran dan akses
 
@@ -127,8 +126,6 @@ Frontend (`frontend/`) dan backend (`backend/`) di-deploy sebagai dua project Ve
 ## Dokumentasi
 
 - `docs/api/openapi.yaml` — spesifikasi API
-- `docs/PANDUAN-SAMBUNG-LAYAR.md` — peta halaman frontend ke endpoint backend
-- `docs/BACKLOG.md` — fitur yang belum dikerjakan
 
 ## Aturan kerja tim
 
