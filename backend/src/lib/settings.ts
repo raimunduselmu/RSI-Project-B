@@ -22,6 +22,8 @@ export async function getTemplate(key: string): Promise<string> {
 
 /** Pastikan baris templat bawaan ada di system_settings (tanpa menimpa yang sudah diubah). */
 export async function ensureTemplates() {
+  // templat penugasan liturgi dibatalkan: buang baris yang sempat terbuat
+  await query(`DELETE FROM system_settings WHERE setting_key = N'WA_TEMPLATE_LITURGI_TUGAS'`).catch(() => undefined);
   for (const [k, d] of Object.entries(WA_TEMPLATE_DEFAULTS)) {
     await query(
       `IF NOT EXISTS (SELECT 1 FROM system_settings WHERE setting_key = @k)

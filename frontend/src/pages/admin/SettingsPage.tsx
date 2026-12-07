@@ -271,7 +271,7 @@ export default function SettingsPage() {
                       maxLength={1000}
                       value={values[setting.key] ?? ''}
                       disabled={!setting.editable}
-                      hint="Placeholder: {nama}, {bulan}, {kode}, {total}, {tanggal}. Tulis \\n untuk baris baru."
+                      hint="Placeholder: {nama}, {bulan}, {kode}, {total}, {tanggal}. Tulis \n untuk baris baru."
                       onChange={(event) =>
                         updateValue(setting.key, event.target.value)
                       }
