@@ -751,19 +751,7 @@ export default function OrganizationPage() {
                                       </p>
                                     </div>
 
-                                    {isEditable && officer.is_active !== false && (
-                                      <div className="flex gap-3">
-                                        <button
-                                          type="button"
-                                          className="text-xs font-medium text-ember-700 hover:underline"
-                                          onClick={() => void cancelOfficer(officer)}
-                                          disabled={saving}
-                                        >
-                                          Batal pilih
-                                        </button>
-                                        {/* DISEMBUNYIKAN: tombol Akhiri jabatan (cukup Batal pilih) */}
-                                      </div>
-                                    )}
+                                    {/* DISEMBUNYIKAN (fitur ditunda): tombol Batal pilih dan Akhiri jabatan */}
                                   </div>
                                 ))}
                               </div>
