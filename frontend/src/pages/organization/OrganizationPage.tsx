@@ -63,7 +63,6 @@ interface Member {
   status: string;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- fitur disembunyikan (ditunda)
 const ROLES = ['Sarpras', 'PHT', 'Liturgi', 'Bendahara'];
 
 // Jabatan disederhanakan jadi dua pilihan per divisi. Pengurus Harian: Ketua / Wakil Ketua; divisi lain: Kepala Divisi / Staff.
@@ -705,7 +704,22 @@ export default function OrganizationPage() {
                 disabled={!isEditable}
               />
 
-              {/* DISEMBUNYIKAN: pilihan role khusus divisi (role diatur di modul Manajemen Pengguna) */}
+              <select
+                className={inputClass}
+                value={divisionRole}
+                onChange={(event) => {
+                  const r = event.target.value;
+                  setDivisionRole(r);
+                  if (r && !divisionName.trim()) setDivisionName(r);
+                }}
+                disabled={!isEditable}
+                aria-label="Pilih divisi"
+              >
+                <option value="">Pilih divisi (opsional)</option>
+                {ROLES.map((r) => (
+                  <option key={r} value={r}>{r}</option>
+                ))}
+              </select>
 
               <button className={buttonClass} disabled={saving || !isEditable}>
                 Tambah divisi
