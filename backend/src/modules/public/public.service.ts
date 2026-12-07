@@ -116,13 +116,7 @@ async function loanStatus(
        lr.request_type,
        r.room_name,
 
-       (
-         SELECT STRING_AGG(a.asset_name, N', ')
-         FROM loan_items li
-         JOIN assets a
-           ON a.asset_id = li.asset_id
-         WHERE li.loan_id = lr.loan_id
-       ) AS asset_names,
+       (SELECT STRING_AGG(g.label, N', ') FROM (SELECT a.asset_name + CASE WHEN COUNT(*) > 1 THEN N' (' + CAST(COUNT(*) AS NVARCHAR(10)) + N'x)' ELSE N'' END AS label FROM loan_items li JOIN assets a ON a.asset_id = li.asset_id WHERE li.loan_id = lr.loan_id GROUP BY a.asset_name) g) AS asset_names,
 
        lr.start_at,
        lr.end_at,
