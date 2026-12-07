@@ -491,7 +491,7 @@ export default function OrganizationPage() {
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-ember-700">
-            SCR-23 · Kepengurusan
+            Kepengurusan
           </p>
           <h1 className="mt-1 text-2xl font-bold text-stone-900">
             Periode, Divisi & Jabatan

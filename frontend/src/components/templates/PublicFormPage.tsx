@@ -18,7 +18,6 @@ export function PublicFormPage(p: PublicFormPageProps) {
       <div className="mb-8">
         <div className="mb-2 flex items-center gap-3">
           <span className="eyebrow">Layanan publik</span>
-          <span className="rounded-full border border-slate-900/[0.08] px-2 py-0.5 font-mono text-[10px] text-ink/35">{p.code}</span>
         </div>
         <h1>{p.title}</h1>
         {p.subtitle && <p className="mt-1.5 text-sm text-ink/55">{p.subtitle}</p>}

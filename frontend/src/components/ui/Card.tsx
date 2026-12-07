@@ -20,7 +20,6 @@ export function Card({ title, no, actions, children, className, flush }: Props) 
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-900/[0.08] px-5 py-4">
           {title && (
             <h2 className="flex items-center gap-2">
-              {no !== undefined && <NumberDot n={no} />}
               {title}
             </h2>
           )}

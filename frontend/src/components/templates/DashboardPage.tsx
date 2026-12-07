@@ -28,7 +28,6 @@ export function DashboardPage(p: DashboardPageProps) {
       {p.topSlot && <div className="mb-6">{p.topSlot}</div>}
       {p.statsTitle && (
         <p className="mb-3 flex items-center gap-2 text-sm font-semibold text-ink">
-          <NumberDot n={1} />
           {p.statsTitle}
         </p>
       )}
@@ -56,7 +55,6 @@ export function ListPanel({ title, no, to, items }: { title: string; no?: number
     <section className="glass">
       <div className="flex items-center justify-between border-b border-slate-900/[0.08] px-5 py-4">
         <h2 className="flex items-center gap-2">
-          {no !== undefined && <NumberDot n={no} />}
           {title}
         </h2>
         {to && (
