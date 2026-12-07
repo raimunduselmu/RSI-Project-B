@@ -211,7 +211,7 @@ export default function DonationPage() {
           )}
           <Input label="Tanggal Terima" type="date" required max={today()} value={date} onChange={(e) => setDate(e.target.value)} error={err('received_date')} />
           <Textarea label="Catatan" rows={2} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
-          {kind === 'BARANG' && <Alert tone="info">Donasi barang otomatis membentuk catatan aset baru (FSD-2.42). Sarpras dinotifikasi untuk melengkapi lokasi dan kondisi.</Alert>}
+          {kind === 'BARANG' && <Alert tone="info">Donasi barang otomatis membentuk catatan aset baru. Sarpras dinotifikasi untuk melengkapi lokasi dan kondisi.</Alert>}
         </>
       }
       filters={

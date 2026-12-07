@@ -249,11 +249,11 @@ export default function FormPeminjaman() {
         {type === 'RUANGAN' && (
           <label className="flex items-center gap-3 text-sm text-ink/85">
             <input type="checkbox" className="check" checked={facilities} onChange={(e) => setFacilities(e.target.checked)} />
-            Pakai fasilitas tambahan (sound system, proyektor) — khusus ruangan
+            Pakai fasilitas tambahan (sound system, proyektor) -- khusus ruangan
           </label>
         )}
 
-        <FormSection title="Penanggung Jawab" />
+        <FormSection title="Data Peminjam" />
         <Input no={5} label="Nama" required minLength={3} maxLength={150} value={p.borrower_name} onChange={setField('borrower_name')} error={err('borrower_name')} />
         <div className="grid gap-4 sm:grid-cols-2">
           <Input no={6} label="Telepon" required inputMode="tel" placeholder="08xxxxxxxxxx" value={p.borrower_phone} onChange={setField('borrower_phone')} error={err('borrower_phone')} />
