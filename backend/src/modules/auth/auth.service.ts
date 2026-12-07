@@ -69,5 +69,5 @@ export async function getRoles(userId: string): Promise<RoleName[]> {
   const r = await pool.request().input('id', userId).query(`
     SELECT r.role_name FROM user_roles ur JOIN roles r ON r.role_id = ur.role_id
     WHERE ur.user_id = @id AND ur.revoked_at IS NULL`);
-  return r.recordset.map((x) => x.role_name as RoleName);
+  return [...new Set(r.recordset.map((x) => x.role_name as RoleName))]; // tanpa duplikat
 }

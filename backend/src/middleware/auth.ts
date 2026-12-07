@@ -30,7 +30,7 @@ async function loadUser(token: string): Promise<AuthUser | null> {
     id: u.user_id,
     username: u.username,
     fullName: u.full_name,
-    roles: (u.roles ? String(u.roles).split(',') : []) as RoleName[],
+    roles: [...new Set(u.roles ? String(u.roles).split(',') : [])] as RoleName[], // tanpa duplikat
     mustChangePassword: !!u.must_change_password,
   };
 }
