@@ -7,6 +7,7 @@
 // ==================================================
 
 import { z } from 'zod';
+import { optionalPhone } from '../../lib/phone.js';
 
 export const idParam = z.object({
   id: z.string().uuid(),
@@ -45,7 +46,7 @@ export const createMemberSchema = z.object({
   full_name: z.string().trim().min(1).max(100),
   member_category: z.enum(['MAHASISWA', 'DOSEN', 'STAF', 'ALUMNI']),
   nim_nip: optionalText(30),
-  phone: optionalText(20),
+  phone: optionalPhone,
   email: optionalEmail,
   faculty: optionalText(100),
   entry_year: z.preprocess(
@@ -69,7 +70,7 @@ export const updateMemberSchema = z.object({
   full_name: z.string().trim().min(1).max(100).optional(),
   member_category: z.enum(['MAHASISWA', 'DOSEN', 'STAF', 'ALUMNI']).optional(),
   nim_nip: optionalText(30),
-  phone: optionalText(20),
+  phone: optionalPhone,
   email: optionalEmail,
   faculty: optionalText(100),
   entry_year: optionalEntryYear,

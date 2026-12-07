@@ -2,6 +2,7 @@
 
 import { AppError } from '../../lib/AppError.js';
 import { query } from '../../lib/sql.js';
+import { publishDueAnnouncements } from '../communications/communications.service.js';
 
 export async function listMine(
   userId: string,
@@ -9,6 +10,14 @@ export async function listMine(
   page: number,
   perPage: number,
 ) {
+  // Pengumuman terjadwal yang jamnya sudah lewat diterbitkan di sini juga, agar muncul di lonceng pengguna
+  // tanpa menunggu cron harian (Vercel hanya menjalankan cron sekali sehari).
+  try {
+    await publishDueAnnouncements();
+  } catch {
+    /* kegagalan penerbitan tidak boleh menggagalkan daftar notifikasi */
+  }
+
   const where = `
     recipient_user_id = @user_id
     AND channel = N'APLIKASI'

@@ -3,7 +3,8 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { FormPage } from '@/components/templates';
-import { FileDrop, Input, Segmented } from '@/components/ui';
+import { FileDrop, Input, Segmented, Select } from '@/components/ui';
+import { useFetch } from '@/hooks/useFetch';
 import { api } from '@/lib/api';
 
 function todayLocal() {
@@ -17,6 +18,9 @@ function todayLocal() {
 
 export default function LoanPayments() {
   const nav = useNavigate();
+  const { data: loanOptions, loading: loansLoading } = useFetch<
+    { loan_code: string; borrower_name: string; status: string }[]
+  >('/finance/loan-options');
 
   const [kind, setKind] = useState<'BAYAR' | 'REFUND'>('BAYAR');
   const [loanCode, setLoanCode] = useState('');
@@ -33,7 +37,7 @@ export default function LoanPayments() {
     const numericAmount = Number(amount);
 
     if (!loanCode.trim()) {
-      setError('Kode pengajuan peminjaman wajib diisi.');
+      setError('Pilih kode pengajuan peminjaman.');
       return;
     }
 
@@ -47,7 +51,12 @@ export default function LoanPayments() {
       return;
     }
 
-    if (proof && proof.size > 5 * 1024 * 1024) {
+    if (!proof) {
+      setError('Bukti transaksi wajib dilampirkan.');
+      return;
+    }
+
+    if (proof.size > 5 * 1024 * 1024) {
       setError('Ukuran bukti maksimal 5 MB.');
       return;
     }
@@ -107,14 +116,26 @@ export default function LoanPayments() {
         </div>
       )}
 
-      <Input
+      <Select
         no={1}
         label="Kode Pengajuan Peminjaman"
         required
         value={loanCode}
         onChange={(e) => setLoanCode(e.target.value)}
-        placeholder="Contoh: PJM-201126-004"
-        hint="Masukkan kode pengajuan sesuai data peminjaman."
+        options={[
+          {
+            value: '',
+            label: loansLoading
+              ? 'Memuat pengajuan...'
+              : (loanOptions ?? []).length
+                ? 'Pilih pengajuan peminjaman'
+                : 'Belum ada pengajuan peminjaman',
+          },
+          ...(loanOptions ?? []).map((l) => ({
+            value: l.loan_code,
+            label: `${l.loan_code} - ${l.borrower_name} (${l.status})`,
+          })),
+        ]}
       />
 
       <div className="space-y-1.5">
@@ -160,7 +181,9 @@ export default function LoanPayments() {
       />
 
       <div className="space-y-1.5">
-        <p className="field-label">Bukti Transaksi</p>
+        <p className="field-label">
+          Bukti Transaksi <span className="text-rose-600">*</span>
+        </p>
         <FileDrop
           accept=".pdf,.jpg,.jpeg,.png"
           hint={

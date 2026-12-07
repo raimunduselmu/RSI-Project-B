@@ -82,7 +82,7 @@ export default function App() {
       </Route>
 
       {/* ===== Satu URL untuk publik & pengurus ===== */}
-      <Route path="/liturgy/schedule" element={<SharedRoute internal={<LiturgySchedule />} publik={<JadwalIbadah />} />} /> {/* SCR-25 C/J */}
+      <Route path="/liturgy/schedule" element={<SharedRoute roles={['Sarpras', 'PHT', 'Liturgi']} internal={<LiturgySchedule />} publik={<JadwalIbadah />} />} /> {/* SCR-25 C/J */}
       <Route path="/events" element={<SharedRoute internal={<EventList />} publik={<DaftarKegiatan />} />} /> {/* SCR-27 B */}
       <Route path="/events/:id/participants" element={<SharedRoute internal={<EventRegistrations />} publik={<DaftarKegiatan />} />} /> {/* SCR-28 A/H */}
       <Route path="/pastoral/intentions" element={<SharedRoute roles={['Pastor', 'Liturgi']} internal={<MassIntentions />} publik={<FormIntensi />} />} /> {/* SCR-34 C/H */}
@@ -102,11 +102,15 @@ export default function App() {
           {/* Sarana Prasarana */}
           <Route path="/assets" element={<AssetList />} /> {/* SCR-05 A */}
           <Route path="/assets/:id" element={<AssetDetail />} /> {/* SCR-07 E */}
-          <Route path="/usage/report" element={<UsageReport />} /> {/* SCR-11 D */}
-          <Route path="/maintenance" element={<MaintenanceList />} /> {/* SCR-12 B */}
-          <Route path="/incidents" element={<IncidentList />} /> {/* SCR-13 B */}
+          <Route element={<RoleRoute roles={['Sarpras', 'PHT', 'Liturgi', 'Bendahara']} />}>
+            <Route path="/usage/report" element={<UsageReport />} /> {/* SCR-11 D */}
+            <Route path="/maintenance" element={<MaintenanceList />} /> {/* SCR-12 B */}
+            <Route path="/incidents" element={<IncidentList />} /> {/* SCR-13 B */}
+          </Route>
           <Route path="/reports" element={<InventoryReport />} /> {/* SCR-16 F */}
-          <Route path="/committees" element={<CommitteeList />} /> {/* SCR-17 B */}
+          <Route element={<RoleRoute roles={['Sarpras', 'PHT', 'Liturgi', 'Bendahara']} />}>
+            <Route path="/committees" element={<CommitteeList />} /> {/* SCR-17 B */}
+          </Route>
           <Route element={<RoleRoute roles={['Sarpras']} />}>
             <Route path="/assets/create" element={<AssetForm />} /> {/* SCR-06 D */}
             <Route path="/assets/categories" element={<AssetCategories />} /> {/* SCR-05 B */}
@@ -116,6 +120,8 @@ export default function App() {
           </Route>
           <Route element={<RoleRoute roles={['Sarpras', 'PHT']} />}>
             <Route path="/admin/loans" element={<LoanList />} /> {/* SCR-10 C */}
+          </Route>
+          <Route element={<RoleRoute roles={['PHT']} />}>
             <Route path="/admin/audit-logs" element={<AuditLog />} /> {/* SCR-19 C */}
           </Route>
 
@@ -148,10 +154,12 @@ export default function App() {
           </Route>
 
           {/* Administrasi */}
-          <Route element={<RoleRoute roles={['Sarpras', 'PHT', 'Liturgi', 'Pastor']} />}>
+          <Route element={<RoleRoute roles={['Sarpras', 'PHT', 'Liturgi']} />}>
             <Route path="/announcements" element={<AnnouncementList />} /> {/* SCR-36 B */}
           </Route>
-          <Route path="/documents" element={<DocumentList />} /> {/* SCR-38 B */}
+          <Route element={<RoleRoute roles={['Sarpras', 'PHT', 'Liturgi', 'Bendahara']} />}>
+            <Route path="/documents" element={<DocumentList />} /> {/* SCR-38 B */}
+          </Route>
           <Route element={<RoleRoute roles={['PHT']} />}>
             <Route path="/admin/workflows" element={<WorkflowPage />} /> {/* SCR-37 A */}
           </Route>
