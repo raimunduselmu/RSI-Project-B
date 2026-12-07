@@ -157,16 +157,38 @@ export async function archivePeriod(id: number, confirmName: string, user: AuthU
     throw new AppError('ERR-VAL-01', `Masih ada ${ho[0].n} serah terima jabatan yang menunggu persetujuan PHT. Putuskan dulu sebelum mengarsipkan`);
   }
 
-  const affected = await query<{ user_id: string }>(
-    `SELECT DISTINCT ur.user_id FROM user_roles ur JOIN officers o ON o.officer_id = ur.officer_id
+  // Akun yang tertaut sebagai pengurus periode ini (lewat officers.user_id atau data umatnya)
+  const OFFICER_USERS = `SELECT COALESCE(o.user_id, m.user_id) FROM officers o
      JOIN positions ps ON ps.position_id = o.position_id JOIN divisions dv ON dv.division_id = ps.division_id
-     WHERE dv.period_id = @id AND ur.revoked_at IS NULL`,
+     LEFT JOIN members m ON m.member_id = o.member_id
+     WHERE dv.period_id = @id AND COALESCE(o.user_id, m.user_id) IS NOT NULL`;
+  const affected = await query<{ user_id: string }>(
+    `SELECT DISTINCT ur.user_id FROM user_roles ur
+     WHERE ur.revoked_at IS NULL AND (ur.user_id IN (${OFFICER_USERS})
+       OR ur.officer_id IN (SELECT o.officer_id FROM officers o JOIN positions ps ON ps.position_id = o.position_id
+                            JOIN divisions dv ON dv.division_id = ps.division_id WHERE dv.period_id = @id))`,
     { id },
   );
 
-  await withTransaction(user, ip, (tx) =>
-    query(`UPDATE periods SET status = N'ARSIP', closed_at = SYSUTCDATETIME() WHERE period_id = @id AND status = N'AKTIF'`, { id }, tx),
-  );
+  await withTransaction(user, ip, async (tx) => {
+    await query(`UPDATE periods SET status = N'ARSIP', closed_at = SYSUTCDATETIME() WHERE period_id = @id AND status = N'AKTIF'`, { id }, tx);
+    // Cabut juga role manual (dari Manajemen Pengguna) milik pengurus periode ini, kecuali Admin & Pastor (tidak terikat periode)
+    await query(
+      `UPDATE ur SET revoked_at = SYSUTCDATETIME() FROM user_roles ur JOIN roles r ON r.role_id = ur.role_id
+       WHERE ur.revoked_at IS NULL AND ur.officer_id IS NULL AND r.role_name NOT IN (N'Admin', N'Pastor')
+         AND ur.user_id IN (${OFFICER_USERS})`,
+      { id },
+      tx,
+    );
+    // Akun tanpa role aktif dinonaktifkan (BR-116); token_version naik agar sesi lama berakhir
+    await query(
+      `UPDATE users SET is_active = 0, token_version = token_version + 1, updated_at = SYSUTCDATETIME()
+       WHERE is_active = 1 AND user_id IN (${OFFICER_USERS})
+         AND NOT EXISTS (SELECT 1 FROM user_roles x WHERE x.user_id = users.user_id AND x.revoked_at IS NULL)`,
+      { id },
+      tx,
+    );
+  });
 
   const deactivated = affected.length
     ? await query<{ username: string }>(
