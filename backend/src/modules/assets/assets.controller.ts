@@ -27,7 +27,7 @@ export const codePreview = asyncHandler(async (req, res) => ok(res, await servic
 export const create = asyncHandler(async (req, res) => {
   const photo = req.file ? await saveFile(req.file.buffer, req.file.originalname, 'assets') : undefined;
   const a = await service.create(req.body, req.user!, req.ip, photo);
-  created(res, await service.get(a.asset_id, true), `Aset terdaftar dengan kode ${a.asset_code}`);
+  created(res, await service.get(a.asset_id, true), a.count > 1 ? `${a.count} aset terdaftar (kode ${a.asset_code} s.d. ${a.last_code})` : `Aset terdaftar dengan kode ${a.asset_code}`);
 });
 
 export const update = asyncHandler(async (req, res) => {
