@@ -82,6 +82,8 @@ export async function create(input: CreateAssetInput, user: AuthUser, ip?: strin
     const cat = await query(`SELECT category_id FROM asset_categories WHERE category_id = @cat`, { cat: input.category_id }, tx);
     if (!cat[0]) throw new AppError('ERR-VAL-01', 'Kategori tidak ditemukan', { category_id: ['Kategori tidak ditemukan'] });
 
+    const created: { asset_id: string; asset_code: string }[] = [];
+    for (let i = 0; i < (input.quantity ?? 1); i++) {
     const rows = await query<{ asset_id: string; asset_code: string }>(
       `DECLARE @code NVARCHAR(30) = dbo.fn_generate_asset_code(@cat, CAST(DATEADD(HOUR, 7, SYSUTCDATETIME()) AS DATE));
        INSERT INTO assets (asset_code, asset_name, category_id, location_text, asset_condition, status, is_lendable,
@@ -108,7 +110,9 @@ export async function create(input: CreateAssetInput, user: AuthUser, ip?: strin
       },
       tx,
     );
-    return a;
+    created.push(a);
+    }
+    return { ...created[0], count: created.length, last_code: created[created.length - 1].asset_code };
   });
 }
 

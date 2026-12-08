@@ -30,7 +30,12 @@ const base = z.object({
 const notFuture = (d?: string) => !d || d <= new Date().toISOString().slice(0, 10);
 
 export const createAssetSchema = base
-  .extend({ asset_condition: z.enum(ASSET_CONDITIONS).default('BAIK'), is_lendable: boolish.default(true) })
+  .extend({
+    asset_condition: z.enum(ASSET_CONDITIONS).default('BAIK'),
+    is_lendable: boolish.default(true),
+    /** jumlah unit identik yang didaftarkan sekaligus (tiap unit mendapat kode unik sendiri) */
+    quantity: z.coerce.number().int().min(1, 'Jumlah minimal 1').max(50, 'Jumlah maksimal 50 per sekali daftar').default(1),
+  })
   .refine((d) => d.source_type === 'KAS' || !!d.donor_name, { path: ['donor_name'], message: 'Wajib diisi bila sumber DONASI/HIBAH' })
   .refine((d) => notFuture(d.acquired_date), { path: ['acquired_date'], message: 'Tanggal perolehan tidak boleh di masa depan' });
 
