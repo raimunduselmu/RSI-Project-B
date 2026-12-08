@@ -136,7 +136,7 @@ export default function OrganizationPage() {
   /** mode membuat periode baru (setelah periode lama diarsipkan) */
   const [creating, setCreating] = useState(false);
   /** pengurus yang sedang diubah keterangan masa jabatannya */
-  const [editingOfficer, setEditingOfficer] = useState<{ id: string; end: string } | null>(null);
+  const [editingOfficer, setEditingOfficer] = useState<{ id: string; end: string; account: string } | null>(null);
 
   // DISEMBUNYIKAN: nama & deskripsi divisi diketik manual (kini nama divisi = pilihan dropdown)
   const [divisionRole, setDivisionRole] = useState('');
@@ -499,7 +499,10 @@ export default function OrganizationPage() {
     )) return;
 
     await runAction(async () => {
-      await api.patch(`/officers/${officer.officer_id}`, { end_date: end || null });
+      await api.patch(`/officers/${officer.officer_id}`, {
+        end_date: end || null,
+        ...(editingOfficer.account ? { user_id: editingOfficer.account } : {}),
+      });
       setEditingOfficer(null);
     }, end ? 'Keterangan masa jabatan disimpan.' : 'Tanggal selesai dikosongkan.');
   }
@@ -806,6 +809,7 @@ export default function OrganizationPage() {
                                         {officer.end_date
                                           ? ` · Selesai: ${dateValue(officer.end_date)}`
                                           : ' · Aktif'}
+                                        {` · Akun: ${officer.username ?? 'belum tertaut'}`}
                                       </p>
                                     </div>
 
@@ -813,7 +817,7 @@ export default function OrganizationPage() {
                                       <button
                                         type="button"
                                         className="text-xs font-medium text-ember-700 hover:underline"
-                                        onClick={() => setEditingOfficer({ id: officer.officer_id, end: officer.end_date ? dateValue(officer.end_date) : '' })}
+                                        onClick={() => setEditingOfficer({ id: officer.officer_id, end: officer.end_date ? dateValue(officer.end_date) : '', account: '' })}
                                         disabled={saving}
                                       >
                                         Edit keterangan
@@ -828,9 +832,24 @@ export default function OrganizationPage() {
                                             className={inputClass}
                                             value={editingOfficer.end}
                                             min={dateValue(officer.start_date)}
-                                            onChange={(event) => setEditingOfficer({ id: officer.officer_id, end: event.target.value })}
+                                            onChange={(event) => setEditingOfficer({ ...editingOfficer, end: event.target.value })}
                                           />
                                         </div>
+                                        {!officer.username && accounts.length > 0 && (
+                                          <div>
+                                            <label className="mb-1 block text-xs font-medium text-stone-700">Akun login (belum tertaut)</label>
+                                            <select
+                                              className={inputClass}
+                                              value={editingOfficer.account}
+                                              onChange={(event) => setEditingOfficer({ ...editingOfficer, account: event.target.value })}
+                                            >
+                                              <option value="">Pilih akun login</option>
+                                              {accounts.map((a) => (
+                                                <option key={a.user_id} value={a.user_id}>{a.full_name} ({a.username})</option>
+                                              ))}
+                                            </select>
+                                          </div>
+                                        )}
                                         <button type="button" className={buttonClass} disabled={saving} onClick={() => void saveOfficerEnd(officer)}>
                                           Simpan
                                         </button>
