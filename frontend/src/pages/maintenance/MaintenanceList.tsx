@@ -553,7 +553,7 @@ export default function MaintenanceList() {
                 <th className="px-4 py-3 text-left font-semibold text-ink">Tugas</th>
                 <th className="px-4 py-3 text-left font-semibold text-ink">Jadwal Berikutnya</th>
                 <th className="px-4 py-3 text-left font-semibold text-ink">Pelaksanaan Terakhir</th>
-                <th className="px-4 py-3 text-left font-semibold text-ink">Status</th>
+                <th className="px-4 py-3 text-left font-semibold text-ink">Status Pelaksanaan</th>
                 <th className="px-4 py-3 text-right font-semibold text-ink">Aksi</th>
               </tr>
             </thead>
