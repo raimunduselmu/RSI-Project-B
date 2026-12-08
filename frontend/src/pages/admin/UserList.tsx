@@ -80,6 +80,17 @@ export default function UserList() {
     );
   }, [users, search]);
 
+  const handleActivate = async (user: UserRow) => {
+    if (!window.confirm(`Aktifkan kembali akun ${user.username}? Akun bisa login lagi (pastikan sudah punya role).`)) return;
+    try {
+      setError('');
+      await api.patch(`/users/${user.user_id}`, { is_active: true });
+      await loadUsers();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal mengaktifkan akun.');
+    }
+  };
+
   const handleResetPassword = async (user: UserRow) => {
     const confirmed = window.confirm(
       `Reset password untuk akun ${user.username}? Password lama tidak akan berlaku lagi.`,
@@ -224,9 +235,13 @@ export default function UserList() {
                   : 'Reset Password'}
               </button>
             ) : (
-              <span className="text-xs text-ink/50">
-                Akun nonaktif
-              </span>
+              <button
+                type="button"
+                className="text-sm font-medium text-ember-700 hover:underline"
+                onClick={() => void handleActivate(user)}
+              >
+                Aktifkan
+              </button>
             ),
         },
       ]}
