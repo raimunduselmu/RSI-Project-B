@@ -2,7 +2,7 @@
 // Data: POST /communications/announcements · GET /communications/notification-logs
 import { useState, type FormEvent } from 'react';
 import { TableFormPage } from '@/components/templates';
-import { Alert, Badge, Button, Card, Input, Select, Table, Textarea } from '@/components/ui';
+import { Alert, Badge, Button, Card, Input, Table, Textarea } from '@/components/ui';
 import { usePaged } from '@/hooks/usePaged';
 import { api, ApiError } from '@/lib/api';
 import { tanggalJam } from '@/lib/format';
@@ -32,16 +32,16 @@ interface Managed {
 /** UTC dari server → nilai input datetime-local (WIB) */
 const toWibLocal = (iso: string) => new Date(new Date(iso).getTime() + 7 * 3600 * 1000).toISOString().slice(0, 16);
 
-const TARGETS = [
-  { value: 'PENGURUS', label: 'Semua pengurus' },
-  { value: 'SEMUA_UMAT', label: 'Semua umat' },
-  { value: 'MAHASISWA', label: 'Mahasiswa' },
-];
+// DISEMBUNYIKAN (fitur ditunda): pilihan Kelompok Penerima — pengumuman selalu ke semua pengurus.
+// const TARGETS = [
+//   { value: 'PENGURUS', label: 'Semua pengurus' },
+//   { value: 'SEMUA_UMAT', label: 'Semua umat' },
+//   { value: 'MAHASISWA', label: 'Mahasiswa' },
+// ];
 
 export default function AnnouncementList() {
   const [title, setTitle] = useState('');
   const [message, setMessage] = useState('');
-  const [target, setTarget] = useState('PENGURUS');
   const [publishAt, setPublishAt] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -56,7 +56,6 @@ export default function AnnouncementList() {
     setEditingId(null);
     setTitle('');
     setMessage('');
-    setTarget('PENGURUS');
     setPublishAt('');
     setError(null);
   };
@@ -65,7 +64,6 @@ export default function AnnouncementList() {
     setEditingId(a.announcement_id);
     setTitle(a.title);
     setMessage(a.message);
-    setTarget(a.target_group);
     setPublishAt(toWibLocal(a.publish_at));
     setError(null);
     setSuccess(null);
