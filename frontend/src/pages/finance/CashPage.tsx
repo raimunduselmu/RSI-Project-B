@@ -38,6 +38,7 @@ const STATUS_LABELS: Record<string, string> = {
   DISETUJUI: 'Disetujui',
   MENUNGGU_PERSETUJUAN: 'Menunggu Persetujuan PHT',
   DITOLAK: 'Ditolak',
+  DIBATALKAN: 'Dibatalkan',
 };
 
 function rupiah(value: number) {
@@ -250,6 +251,46 @@ export default function CashPage() {
       );
     } finally {
       setSaving(false);
+    }
+  }
+
+  /** Pengaju mengubah nominal pengajuan yang masih menunggu persetujuan (server memeriksa kepemilikan) */
+  async function handleEditAmount(id: string, current: number) {
+    const input = window.prompt('Nominal baru (Rp):', String(Math.round(Number(current))));
+    if (input === null) return;
+    const value = Number(input.replace(/[^\d]/g, ''));
+    if (!value || value <= 0) {
+      setError('Nominal harus berupa angka lebih dari 0.');
+      return;
+    }
+    setBusyId(id);
+    setError('');
+    setMessage('');
+    try {
+      await api.patch(`/finance/cash-transactions/${encodeURIComponent(id)}`, { amount: value });
+      setMessage('Nominal pengajuan diperbarui.');
+      setRefreshKey((v) => v + 1);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal mengubah pengajuan.');
+    } finally {
+      setBusyId('');
+    }
+  }
+
+  /** Pengaju membatalkan pengajuan yang menunggu persetujuan (soft delete: status DIBATALKAN) */
+  async function handleCancel(id: string) {
+    if (!window.confirm('Batalkan pengajuan pengeluaran ini?')) return;
+    setBusyId(id);
+    setError('');
+    setMessage('');
+    try {
+      await api.post(`/finance/cash-transactions/${encodeURIComponent(id)}/cancel`, {});
+      setMessage('Pengajuan dibatalkan.');
+      setRefreshKey((v) => v + 1);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal membatalkan pengajuan.');
+    } finally {
+      setBusyId('');
     }
   }
 
@@ -806,6 +847,15 @@ export default function CashPage() {
                             Tolak
                           </Button>
                         </div>
+                      </div>
+                    ) : canCreate && item.status === 'MENUNGGU_PERSETUJUAN' ? (
+                      <div className="flex gap-1">
+                        <Button variant="secondary" disabled={!!busyId} onClick={() => handleEditAmount(item.transaction_id, item.amount)}>
+                          Ubah Nominal
+                        </Button>
+                        <Button variant="secondary" disabled={!!busyId} onClick={() => handleCancel(item.transaction_id)}>
+                          Batalkan
+                        </Button>
                       </div>
                     ) : (
                       <span className="text-xs text-stone-400">-</span>

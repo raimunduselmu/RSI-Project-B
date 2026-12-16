@@ -2,7 +2,8 @@
 // SCR-04 Manajemen Pengguna (FSD-2.3, 2.4) — Integrasi Backend
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { TableFormPage, TrackingCode } from '@/components/templates';
-import { Alert, Badge, Card, Input } from '@/components/ui';
+import { Alert, Badge, Button, Card, Input } from '@/components/ui';
+import { useAuth } from '@/context/AuthContext';
 import { api, ApiError } from '@/lib/api';
 
 interface UserRow {
@@ -26,10 +27,14 @@ interface ResetPasswordResponse {
 }
 
 // Peran yang bisa diberikan (sama dengan ROLES di backend)
-const ROLE_OPTIONS = ['Admin', 'Sarpras', 'PHT', 'Liturgi', 'Bendahara', 'Pastor'];
+// Admin & SuperAdmin hanya bisa diberikan oleh SuperAdmin (server juga memeriksa)
+const ROLE_OPTIONS = ['SuperAdmin', 'Admin', 'Sarpras', 'PHT', 'Liturgi', 'Bendahara', 'Pastor'];
 const EMPTY_FORM = { full_name: '', username: '', email: '', phone: '', division: '' };
+const ADMIN_LEVEL = ['SuperAdmin', 'Admin'];
 
 export default function UserList() {
+  const { user: me } = useAuth();
+  const roleOptions = me?.roles.includes('SuperAdmin') ? ROLE_OPTIONS : ROLE_OPTIONS.filter((r) => r !== 'SuperAdmin' && r !== 'Admin');
   const [users, setUsers] = useState<UserRow[]>([]);
   // Form tambah pengguna (POST /users). Akun baru aktif dan wajib ganti password saat login pertama.
   const [form, setForm] = useState(EMPTY_FORM);
@@ -41,6 +46,15 @@ export default function UserList() {
   const [error, setError] = useState('');
   const [resettingId, setResettingId] = useState<string | null>(null);
   const [tempPassword, setTempPassword] = useState<TemporaryPassword | null>(null);
+  // Panel ubah role: mode 'edit' (akun aktif) atau 'activate' (aktifkan kembali + atur role)
+  const [roleEdit, setRoleEdit] = useState<{ user: UserRow; mode: 'edit' | 'activate' } | null>(null);
+  const [editRoles, setEditRoles] = useState<string[]>([]);
+  const [roleSaving, setRoleSaving] = useState(false);
+  const [roleError, setRoleError] = useState('');
+  const [notice, setNotice] = useState('');
+  const isSuper = !!me?.roles.includes('SuperAdmin');
+  // Akun Admin/SuperAdmin hanya boleh dikelola SuperAdmin (server juga memeriksa)
+  const canManage = (u: UserRow) => isSuper || !u.roles.some((r) => ADMIN_LEVEL.includes(r));
 
   const loadUsers = useCallback(async () => {
     try {
@@ -80,14 +94,34 @@ export default function UserList() {
     );
   }, [users, search]);
 
-  const handleActivate = async (user: UserRow) => {
-    if (!window.confirm(`Aktifkan kembali akun ${user.username}? Akun bisa login lagi (pastikan sudah punya role).`)) return;
+  const openRoleEdit = (user: UserRow, mode: 'edit' | 'activate') => {
+    setRoleEdit({ user, mode });
+    setEditRoles(user.roles.filter((r) => ROLE_OPTIONS.includes(r)));
+    setRoleError('');
+    setNotice('');
+  };
+
+  /** Simpan role (PATCH /users/:id/roles). Mode activate: role disimpan dulu, lalu akun diaktifkan. */
+  const saveRoles = async () => {
+    if (!roleEdit) return;
+    if (editRoles.length === 0) {
+      setRoleError('Pilih minimal satu role.');
+      return;
+    }
+    const { user, mode } = roleEdit;
+    if (mode === 'activate' && !window.confirm(`Aktifkan kembali akun ${user.username} dengan role ${editRoles.join(', ')}?`)) return;
+    setRoleSaving(true);
+    setRoleError('');
     try {
-      setError('');
-      await api.patch(`/users/${user.user_id}`, { is_active: true });
+      await api.patch(`/users/${user.user_id}/roles`, { roles: editRoles });
+      if (mode === 'activate') await api.patch(`/users/${user.user_id}`, { is_active: true });
+      setNotice(mode === 'activate' ? `Akun ${user.username} aktif kembali.` : `Role ${user.username} diperbarui.`);
+      setRoleEdit(null);
       await loadUsers();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal mengaktifkan akun.');
+      setRoleError(err instanceof Error ? err.message : 'Gagal menyimpan role.');
+    } finally {
+      setRoleSaving(false);
     }
   };
 
@@ -223,22 +257,33 @@ export default function UserList() {
         {
           header: 'Aksi',
           cell: (user) =>
-            user.is_active ? (
-              <button
-                type="button"
-                disabled={resettingId === user.user_id}
-                className="whitespace-nowrap font-mono text-xs text-brand-700 hover:text-ink disabled:opacity-50"
-                onClick={() => void handleResetPassword(user)}
-              >
-                {resettingId === user.user_id
-                  ? 'Memproses...'
-                  : 'Reset Password'}
-              </button>
+            !canManage(user) ? (
+              <span className="text-xs text-ink/45">Hanya SuperAdmin</span>
+            ) : user.is_active ? (
+              <span className="flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  className="whitespace-nowrap font-mono text-xs text-brand-700 hover:text-ink"
+                  onClick={() => openRoleEdit(user, 'edit')}
+                >
+                  Ubah Role
+                </button>
+                <button
+                  type="button"
+                  disabled={resettingId === user.user_id}
+                  className="whitespace-nowrap font-mono text-xs text-brand-700 hover:text-ink disabled:opacity-50"
+                  onClick={() => void handleResetPassword(user)}
+                >
+                  {resettingId === user.user_id
+                    ? 'Memproses...'
+                    : 'Reset Password'}
+                </button>
+              </span>
             ) : (
               <button
                 type="button"
                 className="text-sm font-medium text-ember-700 hover:underline"
-                onClick={() => void handleActivate(user)}
+                onClick={() => openRoleEdit(user, 'activate')}
               >
                 Aktifkan
               </button>
@@ -257,6 +302,44 @@ export default function UserList() {
             <Alert tone="warning">
               {error}
             </Alert>
+          )}
+
+          {notice && <Alert tone="success">{notice}</Alert>}
+
+          {roleEdit && (
+            <Card
+              title={roleEdit.mode === 'activate' ? `Aktifkan Kembali — ${roleEdit.user.username}` : `Ubah Role — ${roleEdit.user.username}`}
+              className="mt-4"
+            >
+              <p className="mb-3 text-sm text-ink/65">
+                {roleEdit.mode === 'activate'
+                  ? 'Pilih role untuk akun ini, lalu aktifkan. Akun bisa login lagi dengan password lamanya.'
+                  : 'Centang role yang dipegang akun ini. Role yang tidak dicentang dicabut (riwayat tetap tersimpan).'}
+              </p>
+              {roleError && <Alert tone="error">{roleError}</Alert>}
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {roleOptions.map((r) => (
+                  <label key={r} className="flex items-center gap-2 text-sm text-ink/80">
+                    <input
+                      type="checkbox"
+                      className="check"
+                      checked={editRoles.includes(r)}
+                      onChange={(e) => setEditRoles((cur) => (e.target.checked ? [...cur, r] : cur.filter((x) => x !== r)))}
+                    />
+                    {r}
+                  </label>
+                ))}
+              </div>
+              <p className="mt-2 text-xs text-ink/55">Role dari jabatan kepengurusan sebaiknya diatur lewat halaman Kepengurusan.</p>
+              <div className="mt-4 flex gap-2">
+                <Button loading={roleSaving} onClick={() => void saveRoles()}>
+                  {roleEdit.mode === 'activate' ? 'Simpan & Aktifkan' : 'Simpan Role'}
+                </Button>
+                <Button variant="ghost" onClick={() => setRoleEdit(null)}>
+                  Batal
+                </Button>
+              </div>
+            </Card>
           )}
 
           {!loading && !error && filteredUsers.length === 0 && (
@@ -322,7 +405,7 @@ export default function UserList() {
               Role <span className="text-rose-600">*</span>
             </p>
             <div className="grid grid-cols-2 gap-2">
-              {ROLE_OPTIONS.map((r) => (
+              {roleOptions.map((r) => (
                 <label key={r} className="flex items-center gap-2 text-sm text-ink/80">
                   <input
                     type="checkbox"

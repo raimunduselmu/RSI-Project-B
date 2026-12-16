@@ -25,7 +25,7 @@ const ASSETS = [
   ['ELEC-120326', 'Proyektor Epson EB-X', 'ELEC', 'Gudang Sekretariat', 'BAIK', 'DIPINJAM', 'DONASI', 'Anonim', '2026-05-02', 6500000],
   ['MUSI-120326', 'Keyboard Yamaha PSR', 'MUSI', 'Aula', 'BAIK', 'TERSEDIA', 'DONASI', 'Keluarga Wijaya', '2026-03-12', 4250000],
   ['PERA-190626', 'Kursi Lipat (30 unit)', 'PERA', 'Aula', 'BAIK', 'TERSEDIA', 'DONASI', 'Alumni Angkatan 2015', '2026-06-19', 3600000],
-  ['ELEC-080826', 'Mic Wireless Shure', 'ELEC', 'Ruang Sound', 'RUSAK_RINGAN', 'PEMELIHARAAN', 'DONASI', 'Anonim', '2026-08-08', 2100000],
+  ['ELEC-080826', 'Mic Wireless Shure', 'ELEC', 'Ruang Sound', 'RUSAK', 'PEMELIHARAAN', 'DONASI', 'Anonim', '2026-08-08', 2100000],
   ['LITU-020126', 'Piala Misa Kuningan', 'LITU', 'Sakristi', 'BAIK', 'TERSEDIA', 'KAS', null, '2026-01-02', 1250000],
   ['ELEC-150925', 'Speaker Aktif JBL', 'ELEC', 'Tidak diketahui', 'BAIK', 'HILANG', 'KAS', null, '2025-09-15', 3900000],
 ] as const;

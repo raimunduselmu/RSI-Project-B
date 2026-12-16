@@ -70,3 +70,11 @@ export const getReports = asyncHandler(async (req, res) => {
   const pid = req.query.period_id ? Number(req.query.period_id) : undefined;
   ok(res, await service.report(pid));
 });
+
+/** PATCH /cash-transactions/:id  —  Edit pengajuan kas keluar yang menunggu persetujuan */
+export const patchCashTransactionsById = asyncHandler(async (req, res) =>
+  ok(res, await service.updatePendingCash(req.params.id, req.body, req.user!, req.ip), 'Pengajuan diperbarui'));
+
+/** POST /cash-transactions/:id/cancel  —  Pengaju membatalkan pengajuan yang menunggu persetujuan */
+export const postCashTransactionsByIdCancel = asyncHandler(async (req, res) =>
+  ok(res, await service.cancelPendingCash(req.params.id, req.user!, req.ip), 'Pengajuan dibatalkan'));

@@ -23,3 +23,7 @@ export const getById = asyncHandler(async (req, res) => ok(res, await service.ge
 export const postByIdFinish = asyncHandler(async (req, res) =>
   ok(res, await service.finish(req.params.id, req.body, req.user!, req.ip), 'Pemakaian selesai'),
 );
+
+/** POST /:id/extend  —  Perpanjang jam selesai pemakaian */
+export const postByIdExtend = asyncHandler(async (req, res) =>
+  ok(res, await service.extend(req.params.id, req.body, req.user!, req.ip), 'Jam selesai pemakaian diperpanjang'));

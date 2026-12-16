@@ -64,6 +64,35 @@ async function grantRoles(userId: string, roles: RoleName[], tx: Tx) {
   }
 }
 
+const ADMIN_LEVEL = ['Admin', 'SuperAdmin'];
+const isSuper = (u: AuthUser) => u.roles.includes('SuperAdmin');
+
+/** Hanya SuperAdmin yang boleh memberi role Admin/SuperAdmin dan mengelola akun ber-role tersebut */
+function assertCanGrant(user: AuthUser, roles: readonly string[]) {
+  if (!isSuper(user) && roles.some((r) => ADMIN_LEVEL.includes(r))) {
+    throw new AppError('ERR-AUTH-03', 'Hanya SuperAdmin yang dapat memberi atau mencabut role Admin/SuperAdmin');
+  }
+}
+function assertCanManage(user: AuthUser, targetId: string, targetRoles: readonly string[]) {
+  if (targetId.toLowerCase() === user.id.toLowerCase()) return;
+  if (!isSuper(user) && targetRoles.some((r) => ADMIN_LEVEL.includes(r))) {
+    throw new AppError('ERR-AUTH-03', 'Akun Admin/SuperAdmin hanya dapat dikelola oleh SuperAdmin');
+  }
+}
+
+/** Jumlah SuperAdmin aktif selain `exceptUserId` (minimal 1 SuperAdmin aktif) */
+async function otherActiveSuperAdmins(exceptUserId: string, tx?: Tx) {
+  const [{ c }] = await query<{ c: number }>(
+    `SELECT COUNT(DISTINCT u.user_id) AS c FROM users u
+     JOIN user_roles ur ON ur.user_id = u.user_id AND ur.revoked_at IS NULL
+     JOIN roles r ON r.role_id = ur.role_id AND r.role_name = N'SuperAdmin'
+     WHERE u.is_active = 1 AND u.user_id <> @ex`,
+    { ex: exceptUserId },
+    tx,
+  );
+  return c;
+}
+
 /** Jumlah Admin aktif selain `exceptUserId` (BR: minimal 1 Admin aktif) */
 async function otherActiveAdmins(exceptUserId: string, tx?: Tx) {
   const [{ c }] = await query<{ c: number }>(
@@ -78,6 +107,9 @@ async function otherActiveAdmins(exceptUserId: string, tx?: Tx) {
 }
 
 export async function createUser(input: CreateUserInput, user: AuthUser, ip?: string) {
+  assertCanGrant(user, input.roles);
+  // SuperAdmin selalu juga memegang role Admin
+  if (input.roles.includes('SuperAdmin' as never) && !input.roles.includes('Admin' as never)) input.roles = [...input.roles, 'Admin'] as typeof input.roles;
   const id = randomUUID();
   const temp = tempPassword();
   const hash = await hashPassword(temp);
@@ -100,8 +132,10 @@ export async function createUser(input: CreateUserInput, user: AuthUser, ip?: st
 
 export async function updateUser(id: string, input: UpdateUserInput, user: AuthUser, ip?: string) {
   const before = await getUser(id);
+  assertCanManage(user, id, before.roles);
   if (input.is_active === false && before.is_active) {
     if (id === user.id) throw new AppError('ERR-USR-02');
+    if (before.roles.includes('SuperAdmin') && (await otherActiveSuperAdmins(id)) < 1) throw new AppError('ERR-USR-03');
     if (before.roles.includes('Admin') && (await otherActiveAdmins(id)) < 1) throw new AppError('ERR-USR-01');
   }
   const sets: string[] = [];
@@ -124,7 +158,13 @@ export async function updateUser(id: string, input: UpdateUserInput, user: AuthU
 
 export async function setRoles(id: string, roles: RoleName[], user: AuthUser, ip?: string) {
   const before = await getUser(id);
+  assertCanManage(user, id, before.roles);
+  // SuperAdmin selalu juga memegang role Admin
+  if (roles.includes('SuperAdmin' as RoleName) && !roles.includes('Admin' as RoleName)) roles = [...roles, 'Admin' as RoleName];
   const removed = before.roles.filter((r) => !roles.includes(r as RoleName));
+  const added = roles.filter((r) => !before.roles.includes(r));
+  assertCanGrant(user, [...removed, ...added]);
+  if (before.roles.includes('SuperAdmin') && !roles.includes('SuperAdmin' as RoleName) && before.is_active && (await otherActiveSuperAdmins(id)) < 1) throw new AppError('ERR-USR-03');
   if (removed.includes('Admin') && before.is_active && (await otherActiveAdmins(id)) < 1) throw new AppError('ERR-USR-01');
   await withTransaction(user, ip, async (tx) => {
     for (const r of removed) {
@@ -143,7 +183,7 @@ export async function setRoles(id: string, roles: RoleName[], user: AuthUser, ip
 
 /** FSD-2.3: password sementara baru, wajib diganti saat login berikutnya, akun dibuka kuncinya */
 export async function resetPassword(id: string, user: AuthUser, ip?: string) {
-  await getUser(id);
+  assertCanManage(user, id, (await getUser(id)).roles);
   const temp = tempPassword();
   const hash = await hashPassword(temp);
   await withTransaction(user, ip, (tx) =>

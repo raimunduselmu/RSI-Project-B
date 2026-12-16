@@ -124,7 +124,7 @@ components:
         asset_name: { type: string, example: Keyboard Yamaha PSR-E473 }
         category_id: { type: integer, example: 2 }
         location_text: { type: string, example: Aula Gereja Kampus }
-        asset_condition: { type: string, enum: [BAIK, RUSAK_RINGAN, RUSAK_BERAT] }
+        asset_condition: { type: string, enum: [BAIK, RUSAK] }
         is_lendable: { type: boolean }
         source_type: { type: string, enum: [KAS, DONASI, HIBAH] }
         donor_name: { type: string, description: Wajib bila DONASI/HIBAH }
@@ -397,7 +397,7 @@ paths:
       summary: Catat pengambilan (FSD-2.12) — sp_handover_loan
       security: [{ cookieAuth: [] }]
       parameters: [{ $ref: '#/components/parameters/Key' }]
-      requestBody: { content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { type: object, properties: { asset_id: { type: string, format: uuid }, condition_out: { type: string, enum: [BAIK, RUSAK_RINGAN, RUSAK_BERAT] } } } }, note: { type: string } } } } } }
+      requestBody: { content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { type: object, properties: { asset_id: { type: string, format: uuid }, condition_out: { type: string, enum: [BAIK, RUSAK] } } } }, note: { type: string } } } } } }
       responses: { '200': { description: OK }, '409': { description: ERR-LOAN-03 } }
   /loans/{id}/return:
     post:
@@ -405,7 +405,7 @@ paths:
       summary: Catat pengembalian (FSD-2.12) — sp_return_loan
       security: [{ cookieAuth: [] }]
       parameters: [{ $ref: '#/components/parameters/Key' }]
-      requestBody: { content: { application/json: { schema: { type: object, properties: { conditions: { type: array, items: { type: object, properties: { asset_id: { type: string, format: uuid }, condition: { type: string, enum: [BAIK, RUSAK_RINGAN, RUSAK_BERAT] } } } }, return_note: { type: string } } } } } }
+      requestBody: { content: { application/json: { schema: { type: object, properties: { conditions: { type: array, items: { type: object, properties: { asset_id: { type: string, format: uuid }, condition: { type: string, enum: [BAIK, RUSAK] } } } }, return_note: { type: string } } } } } }
       responses: { '200': { description: '{ status: SELESAI, damaged_assets[] }' }, '409': { description: ERR-LOAN-04 } }
 
   /public/status:
@@ -865,7 +865,7 @@ paths:
       summary: 'Selesai pemakaian (pelapor, atau Sarpras atas nama pelapor — AF-2). Kondisi BAIK → TERSEDIA, rusak → PEMELIHARAAN'
       security: [{ cookieAuth: [] }]
       parameters: [{ $ref: '#/components/parameters/UuidId' }]
-      requestBody: { content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { type: object, properties: { asset_id: { type: string, format: uuid }, condition_after: { type: string, enum: [BAIK, RUSAK_RINGAN, RUSAK_BERAT] } } } } } } } } }
+      requestBody: { content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { type: object, properties: { asset_id: { type: string, format: uuid }, condition_after: { type: string, enum: [BAIK, RUSAK] } } } } } } } } }
       responses: { '200': { description: 'Laporan SELESAI; suggest_incident = true bila ada aset rusak' }, '409': { description: 'ERR-USE-01 (sudah selesai)' }, '403': { description: ERR-AUTH-03 } }
   /maintenance-schedules:
     get:
@@ -912,7 +912,7 @@ paths:
       summary: 'Catat pelaksanaan (Sarpras, BR-33). next_due_date = performed_date + interval (BR-32); kondisi aset ikut hasil; riwayat PEMELIHARAAN'
       security: [{ cookieAuth: [] }]
       parameters: [{ $ref: '#/components/parameters/UuidId' }]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [performed_date, performed_by, result_condition], properties: { performed_date: { type: string, example: 2026-11-23 }, performed_by: { type: string }, result_condition: { type: string, enum: [BAIK, RUSAK_RINGAN, RUSAK_BERAT] }, notes: { type: string } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [performed_date, performed_by, result_condition], properties: { performed_date: { type: string, example: 2026-11-23 }, performed_by: { type: string }, result_condition: { type: string, enum: [BAIK, RUSAK] }, notes: { type: string } } } } } }
       responses: { '201': { description: '{ schedule, log_id }' }, '422': { description: ERR-VAL-01 } }
   /incidents:
     get:
@@ -952,7 +952,7 @@ paths:
       summary: 'Tindak lanjut (Sarpras). SELESAI wajib follow_up, terkunci setelahnya (BR-35). AF-2: asset_status_after=TERSEDIA'
       security: [{ cookieAuth: [] }]
       parameters: [{ $ref: '#/components/parameters/UuidId' }]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { status: { type: string, enum: [DIPROSES, SELESAI] }, follow_up: { type: string }, responsible_name: { type: string }, asset_status_after: { type: string, enum: [TERSEDIA, PEMELIHARAAN, HILANG, NONAKTIF] }, asset_condition_after: { type: string, enum: [BAIK, RUSAK_RINGAN, RUSAK_BERAT] } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { status: { type: string, enum: [DIPROSES, SELESAI] }, follow_up: { type: string }, responsible_name: { type: string }, asset_status_after: { type: string, enum: [TERSEDIA, PEMELIHARAAN, HILANG, NONAKTIF] }, asset_condition_after: { type: string, enum: [BAIK, RUSAK] } } } } } }
       responses: { '200': { description: OK }, '409': { description: 'ERR-INC-01 (sudah SELESAI)' }, '403': { description: ERR-AUTH-03 } }
   /assets/labels:
     post:
@@ -1036,7 +1036,7 @@ paths:
       summary: 'Catat hasil satu aset. Lokasi/kondisi kosong = sama dengan data. Tidak ditemukan wajib catatan'
       security: [{ cookieAuth: [] }]
       parameters: [{ $ref: '#/components/parameters/UuidId' }, { name: itemId, in: path, required: true, schema: { type: string, format: uuid } }]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [found], properties: { found: { type: boolean }, actual_location: { type: string }, actual_condition: { type: string, enum: [BAIK, RUSAK_RINGAN, RUSAK_BERAT] }, note: { type: string } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [found], properties: { found: { type: boolean }, actual_location: { type: string }, actual_condition: { type: string, enum: [BAIK, RUSAK] }, note: { type: string } } } } } }
       responses: { '200': { description: 'suggest_incident = true bila tidak ditemukan (AF-1)' }, '409': { description: ERR-STK-01 }, '404': { description: ERR-DATA-01 } }
   /stocktakes/{id}/items/{itemId}/note:
     patch:

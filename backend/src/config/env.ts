@@ -26,6 +26,9 @@ const schema = z.object({
 
   SEED_ADMIN_USERNAME: z.string().default('admin'),
   SEED_ADMIN_PASSWORD: z.string().default('Admin-12345'),
+  // Akun SuperAdmin terpisah dari admin; password kosong = sama dengan SEED_ADMIN_PASSWORD
+  SEED_SUPERADMIN_USERNAME: z.string().default('superadmin'),
+  SEED_SUPERADMIN_PASSWORD: z.preprocess((v) => (v === '' ? undefined : v), z.string().optional()),
   SEED_DEMO: z.string().default('true').transform((v) => v === 'true'),
   SEED_DEMO_PASSWORD: z.string().default('Demo-12345'),
 

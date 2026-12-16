@@ -4,7 +4,7 @@ import { notifyRoles } from '../../lib/notify.js';
 import { failResult } from '../../lib/spResult.js';
 import { callProcedure, query, sql, withTransaction } from '../../lib/sql.js';
 import type { AuthUser } from '../../types/express.js';
-import type { CreateUsageInput, FinishUsageInput, ListUsageQuery } from './usage-reports.schema.js';
+import type { CreateUsageInput, ExtendUsageInput, FinishUsageInput, ListUsageQuery } from './usage-reports.schema.js';
 
 /** Sarpras/PHT (dan Admin) melihat semua laporan; pengurus lain hanya laporannya sendiri */
 export const canSeeAll = (u: AuthUser) => u.roles.some((r) => ['Admin', 'Sarpras', 'PHT'].includes(r));
@@ -172,4 +172,33 @@ export async function finish(id: string, input: FinishUsageInput, user: AuthUser
   }
   // Seperti FSD-2.12 AF-1: tawarkan pembuatan laporan kerusakan bila ada aset rusak
   return { ...(await get(id, user)), suggest_incident: damaged.length > 0, damaged_assets: damaged };
+}
+
+/** Perpanjang jam selesai pemakaian yang masih BERLANGSUNG (pelapor atau Sarpras). Bentrok diperiksa sp_extend_usage. */
+export async function extend(id: string, input: ExtendUsageInput, user: AuthUser, ip?: string) {
+  const report = await get(id, user);
+  const isOwner = String(report.reporter_user_id).toLowerCase() === user.id.toLowerCase();
+  if (!isOwner && !user.roles.some((r) => ['Admin', 'Sarpras'].includes(r))) throw new AppError('ERR-AUTH-03');
+  const { output } = await callProcedure(
+    'sp_extend_usage',
+    {
+      report_id: { type: sql.UniqueIdentifier, value: id },
+      new_end_at: { type: sql.DateTime2, value: input.planned_end_at },
+    },
+    { result: sql.NVarChar(30) },
+    user,
+    ip,
+  );
+  failIfNotSuccess(output.result);
+  return get(id, user);
+}
+
+function failIfNotSuccess(result: unknown) {
+  if (result === 'SUCCESS') return;
+  failResult(result, {
+    NOT_FOUND: ['ERR-DATA-01', 'Laporan pemakaian tidak ditemukan'],
+    NOT_ONGOING: ['ERR-USE-01'],
+    INVALID_TIME: ['ERR-VAL-04', 'Jam selesai baru harus lebih akhir dari jam selesai sekarang'],
+    TIME_CONFLICT: ['ERR-LOAN-01'],
+  });
 }

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { PHONE_REGEX } from '../../lib/phone.js';
 
 export const LOAN_STATUSES = ['MENUNGGU', 'DISETUJUI', 'DITOLAK', 'DIAMBIL', 'SELESAI', 'DIBATALKAN'] as const;
-const CONDITIONS = ['BAIK', 'RUSAK_RINGAN', 'RUSAK_BERAT'] as const;
+const CONDITIONS = ['BAIK', 'RUSAK'] as const;
 
 const phone = z
   .string()
@@ -48,6 +48,8 @@ export const createLoanSchema = z
 export const listLoanQuery = z.object({
   status: z.enum(LOAN_STATUSES).optional(),
   q: z.string().trim().max(100).optional(),
+  /** late=1 → hanya yang terlambat (sudah kembali terlambat / belum kembali melewati batas) */
+  late: z.enum(['1']).optional(),
   page: z.coerce.number().int().positive().optional(),
   per_page: z.coerce.number().int().positive().optional(),
 });

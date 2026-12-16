@@ -15,6 +15,8 @@ import {
   createDonationSchema,
   createDonorSchema,
   donationIdParam,
+  donorIdParam,
+  updateDonorSchema,
   listDonationsQuery,
   listDonorsQuery,
 } from './donations.schema.js';
@@ -52,6 +54,11 @@ donationsRoutes.post(
   validate(createDonorSchema, 'body'),
   c.createDonor,
 );
+
+// Edit & nonaktifkan donatur (soft delete)
+donationsRoutes.patch('/donors/:id', ...editors, validate(donorIdParam, 'params'), validate(updateDonorSchema, 'body'), c.updateDonor);
+donationsRoutes.post('/donors/:id/deactivate', ...editors, validate(donorIdParam, 'params'), c.deactivateDonor);
+donationsRoutes.post('/donors/:id/activate', ...editors, validate(donorIdParam, 'params'), c.activateDonor);
 
 // FSD-2.32: daftar persembahan dan donasi.
 donationsRoutes.get(

@@ -6,7 +6,7 @@ const emptyToNull = (v: unknown) => (v === '' ? null : v);
 const boolish = z.preprocess((v) => (v === 'true' ? true : v === 'false' ? false : v), z.boolean());
 const optText = (max: number) => z.preprocess(emptyToNull, z.string().trim().max(max).nullable().optional());
 
-export const ASSET_CONDITIONS = ['BAIK', 'RUSAK_RINGAN', 'RUSAK_BERAT'] as const;
+export const ASSET_CONDITIONS = ['BAIK', 'RUSAK'] as const;
 export const ASSET_STATUSES = ['TERSEDIA', 'DIPINJAM', 'DIGUNAKAN', 'PEMELIHARAAN', 'HILANG', 'NONAKTIF'] as const;
 /** Status yang boleh diubah manual; DIPINJAM/DIGUNAKAN hanya lewat proses peminjaman/pemakaian */
 export const MANUAL_STATUSES = ['TERSEDIA', 'PEMELIHARAAN', 'HILANG', 'NONAKTIF'] as const;
@@ -79,3 +79,7 @@ export const documentParam = z.object({ id: z.string().trim().min(3).max(50), do
 
 export type LabelInput = z.infer<typeof labelSchema>;
 export type UploadDocumentInput = z.infer<typeof uploadDocumentSchema>;
+
+export const updateAssetDocumentSchema = z
+  .object({ doc_type: z.enum(DOC_TYPES).optional(), doc_title: z.string().trim().min(3).max(150).optional() })
+  .refine((d) => d.doc_type !== undefined || d.doc_title !== undefined, 'Tidak ada data yang diubah');

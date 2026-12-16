@@ -18,12 +18,14 @@ import { Router } from 'express';
 
 import { requireAuth } from '../../middleware/auth.js';
 import { enforcePasswordChange } from '../../middleware/mustChangePassword.js';
-import { requireRole } from '../../middleware/requireRole.js';
+import { requireRole, requireSuperAdmin } from '../../middleware/requireRole.js';
 import { validate } from '../../middleware/validate.js';
 
 import * as c from './audit.controller.js';
 
 import {
+  exportPartQuerySchema,
+  exportPlanQuerySchema,
   idParam,
   listAuditLogsQuerySchema,
 } from './audit.schema.js';
@@ -53,6 +55,15 @@ auditRoutes.get(
   validate(listAuditLogsQuerySchema, 'query'),
   c.getAuditLogs,
 );
+
+// ==================================================
+// Ekspor Excel — HANYA SuperAdmin (didaftarkan SEBELUM /audit-logs/:id)
+// ==================================================
+
+const superOnly = [requireAuth, enforcePasswordChange, requireSuperAdmin];
+
+auditRoutes.get('/audit-logs/export/plan', ...superOnly, validate(exportPlanQuerySchema, 'query'), c.getExportPlan);
+auditRoutes.get('/audit-logs/export', ...superOnly, validate(exportPartQuerySchema, 'query'), c.getExportPart);
 
 // ==================================================
 // FSD-2.22 — Detail old_values dan new_values

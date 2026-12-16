@@ -10,7 +10,7 @@ export const createCategorySchema = z.object({
   maintenance_default_days: z.coerce.number().int().positive().max(3650).nullable().optional(),
 });
 
-export const updateCategorySchema = createCategorySchema.omit({ category_code: true }).partial();
+export const updateCategorySchema = createCategorySchema.omit({ category_code: true }).extend({ is_active: z.boolean() }).partial();
 
 export const createRoomSchema = z.object({
   room_name: z.string().trim().min(1).max(150),

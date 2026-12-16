@@ -43,6 +43,16 @@ export const createDonor = asyncHandler(async (req, res) => {
   );
 });
 
+/** PATCH /donors/:id — edit donatur */
+export const updateDonor = asyncHandler(async (req, res) =>
+  ok(res, await service.updateDonor(Number(req.params.id), req.body, req.user!, req.ip), 'Data donatur diperbarui'));
+
+/** POST /donors/:id/deactivate|activate — soft delete donatur */
+export const deactivateDonor = asyncHandler(async (req, res) =>
+  ok(res, await service.setDonorActive(Number(req.params.id), false, req.user!, req.ip), 'Donatur dinonaktifkan'));
+export const activateDonor = asyncHandler(async (req, res) =>
+  ok(res, await service.setDonorActive(Number(req.params.id), true, req.user!, req.ip), 'Donatur diaktifkan kembali'));
+
 /** GET /donations — daftar persembahan dan donasi (FSD-2.32) */
 export const listDonations = asyncHandler(async (req, res) => {
   const filters = req.query as unknown as ListDonationsQuery;

@@ -87,3 +87,7 @@ export const deleteDocument = asyncHandler(async (req, res) => {
   await extras.deleteDocument(req.params.id, req.params.docId, req.user!, req.ip);
   ok(res, null, 'Dokumen dihapus');
 });
+
+/** PATCH /:id/documents/:docId  —  Edit judul/jenis dokumen aset */
+export const updateDocument = asyncHandler(async (req, res) =>
+  ok(res, await extras.updateDocumentMeta(req.params.id, req.params.docId, req.body, req.user!, req.ip), 'Dokumen diperbarui'));

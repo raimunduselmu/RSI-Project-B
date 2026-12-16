@@ -6,6 +6,7 @@ export interface Category {
   category_name: string;
   maintenance_default_days?: number | null;
   asset_count?: number;
+  is_active?: boolean;
 }
 
 export interface Room {
@@ -76,6 +77,10 @@ export interface LoanRow {
   end_at: string;
   status: string;
   created_at: string;
+  returned_at?: string | null;
+  /** Dihitung server: toleransi mengikuti Pengaturan */
+  return_timeliness?: 'TEPAT_WAKTU' | 'TERLAMBAT' | 'TERLAMBAT_BELUM_KEMBALI' | null;
+  late_minutes?: number | null;
 }
 
 export interface LoanDetail extends LoanRow {
