@@ -4,7 +4,7 @@
 CREATE OR ALTER PROCEDURE dbo.sp_return_loan
   @loan_id        UNIQUEIDENTIFIER,
   @actor_id       UNIQUEIDENTIFIER,
-  @conditions     NVARCHAR(MAX) = NULL,  -- JSON [{"asset_id":"...","condition":"RUSAK_RINGAN"}]; tidak disebut = BAIK
+  @conditions     NVARCHAR(MAX) = NULL,  -- JSON [{"asset_id":"...","condition":"RUSAK"}]; tidak disebut = BAIK
   @return_note    NVARCHAR(MAX) = NULL,
   @result         NVARCHAR(30) OUTPUT,
   @damaged_assets NVARCHAR(MAX) OUTPUT
@@ -28,7 +28,7 @@ BEGIN
 
     SET @damaged_assets = (
       SELECT a.asset_code AS [value] FROM dbo.loan_items li JOIN dbo.assets a ON a.asset_id = li.asset_id
-      WHERE li.loan_id = @loan_id AND li.condition_in IN (N'RUSAK_RINGAN', N'RUSAK_BERAT') FOR JSON PATH);
+      WHERE li.loan_id = @loan_id AND li.condition_in = N'RUSAK' FOR JSON PATH);
 
     EXEC sp_set_session_context N'history_event', N'PENGEMBALIAN';
     INSERT INTO dbo.asset_histories (asset_id, event_type, old_value, new_value, note, actor_user_id, actor_name)

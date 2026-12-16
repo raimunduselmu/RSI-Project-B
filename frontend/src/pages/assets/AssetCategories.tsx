@@ -4,13 +4,13 @@
 // Interval bawaan dipakai jadwal pemeliharaan bila kolom interval dikosongkan (AF-1).
 import { useState, type FormEvent } from 'react';
 import { TableFormPage } from '@/components/templates';
-import { Alert, Button, Input } from '@/components/ui';
+import { Alert, Badge, Button, Input } from '@/components/ui';
 import { useFetch } from '@/hooks/useFetch';
 import { api, ApiError } from '@/lib/api';
 import type { Category } from '@/lib/types';
 
 export default function AssetCategories() {
-  const { data, error: listError, reload } = useFetch<Category[]>('/asset-categories');
+  const { data, error: listError, reload } = useFetch<Category[]>('/asset-categories?all=1');
   const [editing, setEditing] = useState<Category | null>(null);
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
@@ -35,6 +35,23 @@ export default function AssetCategories() {
     setDays(c.maintenance_default_days ? String(c.maintenance_default_days) : '');
     setError(null);
     setSuccess(null);
+  };
+
+  /** Nonaktifkan/aktifkan (soft delete): aset lama tetap ada, tetapi kategori tidak muncul untuk aset baru */
+  const toggleActive = async () => {
+    if (!editing) return;
+    const next = editing.is_active === false;
+    if (!next && !window.confirm(`Nonaktifkan kategori ${editing.category_code}? Aset lama tidak terpengaruh, tetapi kategori ini tidak bisa dipakai untuk aset baru.`)) return;
+    setError(null);
+    setSuccess(null);
+    try {
+      await api.patch(`/asset-categories/${editing.category_id}`, { is_active: next });
+      setSuccess(next ? 'Kategori diaktifkan kembali.' : 'Kategori dinonaktifkan.');
+      reset();
+      reload();
+    } catch (e2) {
+      setError(e2 as ApiError);
+    }
   };
 
   const submit = async (e: FormEvent) => {
@@ -99,9 +116,14 @@ export default function AssetCategories() {
             error={err('maintenance_default_days')}
           />
           {editing && (
-            <Button type="button" variant="secondary" onClick={reset}>
-              Batal Ubah
-            </Button>
+            <>
+              <Button type="button" variant="secondary" onClick={toggleActive}>
+                {editing.is_active === false ? 'Aktifkan Kembali' : 'Nonaktifkan'}
+              </Button>
+              <Button type="button" variant="secondary" onClick={reset}>
+                Batal Ubah
+              </Button>
+            </>
           )}
         </>
       }
@@ -116,6 +138,7 @@ export default function AssetCategories() {
         { header: 'Nama', cell: (c) => <span className="font-medium text-ink">{c.category_name}</span> },
         { header: 'Interval Bawaan', cell: (c) => (c.maintenance_default_days ? `${c.maintenance_default_days} hari` : '—') },
         { header: 'Jumlah Aset', cell: (c) => c.asset_count ?? 0, align: 'center' },
+        { header: 'Status', cell: (c) => (c.is_active === false ? <Badge status="NONAKTIF" /> : <Badge status="AKTIF" />) },
       ]}
     />
   );

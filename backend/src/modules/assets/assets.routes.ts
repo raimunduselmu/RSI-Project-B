@@ -6,7 +6,7 @@ import { requireRole } from '../../middleware/requireRole.js';
 import { upload } from '../../middleware/upload.js';
 import { validate } from '../../middleware/validate.js';
 import * as c from './assets.controller.js';
-import { assetKeyParam, codePreviewQuery, createAssetSchema, documentParam, labelSchema, listAssetQuery, updateAssetSchema, uploadDocumentSchema } from './assets.schema.js';
+import { assetKeyParam, codePreviewQuery, createAssetSchema, documentParam, labelSchema, listAssetQuery, updateAssetDocumentSchema, updateAssetSchema, uploadDocumentSchema } from './assets.schema.js';
 
 export const assetsRoutes = Router();
 const authed = [requireAuth, enforcePasswordChange];
@@ -28,4 +28,5 @@ assetsRoutes.delete('/:id', ...authed, requireRole('Admin'), validate(assetKeyPa
 assetsRoutes.get('/:id/documents', ...authed, validate(assetKeyParam, 'params'), c.documents); // FSD-2.16
 assetsRoutes.post('/:id/documents', ...authed, requireRole('Sarpras'), validate(assetKeyParam, 'params'), upload.single('file'), validate(uploadDocumentSchema), c.uploadDocument); // FSD-2.16
 assetsRoutes.get('/:id/documents/:docId/download', ...authed, validate(documentParam, 'params'), c.downloadDocument); // FSD-2.16
+assetsRoutes.patch('/:id/documents/:docId', ...authed, requireRole('Sarpras'), validate(documentParam, 'params'), validate(updateAssetDocumentSchema), c.updateDocument); // edit metadata
 assetsRoutes.delete('/:id/documents/:docId', ...authed, requireRole('Sarpras'), validate(documentParam, 'params'), c.deleteDocument); // FSD-2.16

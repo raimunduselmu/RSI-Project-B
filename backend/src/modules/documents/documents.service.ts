@@ -19,6 +19,7 @@ import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 
 import { AppError } from '../../lib/AppError.js';
+import { writeAudit } from '../../lib/assetRef.js';
 import {
   query,
   withTransaction,
@@ -28,6 +29,7 @@ import {
 import { removeFile } from '../../lib/storage.js';
 
 import type { AuthUser } from '../../types/express.js';
+import type { UpdateDocumentInput } from './documents.schema.js';
 import type { RoleName } from '../../config/constants.js';
 
 import type {
@@ -439,6 +441,7 @@ export async function listDocuments(
         @classification IS NULL
         OR d.classification = @classification
       )
+      AND d.is_archived = ${input.archived ? 1 : 0}
   `;
 
   const [countRows, dataRows] = await Promise.all([
@@ -935,4 +938,28 @@ export async function getDocumentFile(
     filename: `${safeTitle}-v${version.version_no}${extension}`,
     version_no: version.version_no,
   };
+}
+
+// ============================================================
+// Edit metadata & arsipkan (soft delete — dokumen dan semua versinya tetap tersimpan, BR-99)
+// ============================================================
+
+export async function updateDocument(documentId: string, input: UpdateDocumentInput, user: AuthUser, ip?: string) {
+  await getAccessibleDocument(documentId, user);
+  const sets: string[] = [];
+  const params: Record<string, unknown> = { id: documentId };
+  if (input.title !== undefined) { sets.push('title = @title'); params.title = input.title; }
+  if (input.category_id !== undefined) { sets.push('category_id = @cat'); params.cat = input.category_id; }
+  if (input.document_no !== undefined) { sets.push('document_no = @no'); params.no = input.document_no || null; }
+  if (input.document_date !== undefined) { sets.push('document_date = @dt'); params.dt = input.document_date || null; }
+  await withTransaction(user, ip, (tx) => query(`UPDATE documents SET ${sets.join(', ')} WHERE document_id = @id`, params, tx));
+  await writeAudit({ userId: user.id, username: user.username, action: 'DOCUMENT_UPDATED', resourceType: 'documents', resourceId: documentId, detail: { fields: Object.keys(input) }, ip });
+  return getDocumentDetail(documentId, user);
+}
+
+export async function setDocumentArchived(documentId: string, archived: boolean, user: AuthUser, ip?: string) {
+  await getAccessibleDocument(documentId, user);
+  await withTransaction(user, ip, (tx) => query(`UPDATE documents SET is_archived = @a WHERE document_id = @id`, { a: archived ? 1 : 0, id: documentId }, tx));
+  await writeAudit({ userId: user.id, username: user.username, action: archived ? 'DOCUMENT_ARCHIVED' : 'DOCUMENT_RESTORED', resourceType: 'documents', resourceId: documentId, detail: {}, ip });
+  return getDocumentDetail(documentId, user);
 }

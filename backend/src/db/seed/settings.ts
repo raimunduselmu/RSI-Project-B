@@ -2,6 +2,7 @@ import { pool } from '../client.js';
 
 const DEFAULTS: [key: string, value: string, type: string, isPublic: boolean, desc: string][] = [
   ['KAS_MONTHLY_RATE', '25000', 'NUMBER', false, 'Tarif iuran kas per bulan'],
+  ['LOAN_LATE_TOLERANCE_MINUTES', '120', 'NUMBER', false, 'Toleransi keterlambatan pengembalian peminjaman (menit)'],
   ['FACILITY_RATE', '0', 'NUMBER', true, 'Tarif penggunaan fasilitas'],
   ['QRIS_IMAGE', '', 'IMAGE', true, 'Gambar QRIS untuk pembayaran iuran'],
   ['WA_ADMIN', '6281200000000', 'PHONE', true, 'Nomor WhatsApp Admin'],

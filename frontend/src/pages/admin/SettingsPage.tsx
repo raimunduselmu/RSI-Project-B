@@ -23,6 +23,7 @@ interface Setting {
 const LABELS: Record<string, string> = {
   KAS_MONTHLY_RATE: 'Tarif Kas Bulanan (Rp)',
   FACILITY_RATE: 'Tarif Fasilitas Peminjaman (Rp)',
+  LOAN_LATE_TOLERANCE_MINUTES: 'Toleransi Keterlambatan Pengembalian (menit)',
   WA_ADMIN: 'Nomor WhatsApp Admin',
   WA_BENDAHARA: 'Nomor WhatsApp Bendahara',
   WA_SARPRAS: 'Nomor WhatsApp Sarpras',

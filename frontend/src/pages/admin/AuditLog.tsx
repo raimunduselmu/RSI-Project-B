@@ -3,7 +3,9 @@
 import { useState } from 'react';
 import { PanelSection, ProcessPage } from '@/components/templates';
 import { Alert, Badge, Button, Input, Select } from '@/components/ui';
+import { useAuth } from '@/context/AuthContext';
 import { usePaged, qs } from '@/hooks/usePaged';
+import { api, BASE } from '@/lib/api';
 import { tanggalJam } from '@/lib/format';
 
 // Bentuk data MENGIKUTI respons backend (view v_audit_detail)
@@ -37,7 +39,93 @@ const pretty = (v: string | null) => {
 const who = (l: Log) => l.username ?? l.user_email ?? 'sistem';
 const objectOf = (l: Log) => (l.resource_type ? `${l.resource_type}${l.resource_id ? ` · ${l.resource_id.slice(0, 8)}` : ''}` : '—');
 
+interface ExportPlan {
+  total: number;
+  part_size: number;
+  parts: { part: number; rows: number; cursor: string | null }[];
+}
+
+type Filters = { user_email: string; action_type: string; ip_address: string; date_from: string; date_to: string };
+
+/** Ekspor Excel (SuperAdmin): rentang tanggal wajib (maks 31 hari), dipecah per 20.000 baris */
+function ExportPanel({ filters }: { filters: Filters }) {
+  const [plan, setPlan] = useState<ExportPlan | null>(null);
+  const [busy, setBusy] = useState<number | 'plan' | null>(null);
+  const [msg, setMsg] = useState('');
+  const [err, setErr] = useState('');
+  const base = { ...filters, user_email: filters.user_email, action_type: filters.action_type, ip_address: filters.ip_address };
+
+  const loadPlan = async () => {
+    setErr('');
+    setMsg('');
+    setPlan(null);
+    if (!filters.date_from || !filters.date_to) return setErr('Isi "Dari Tanggal" dan "Sampai Tanggal" lalu klik Terapkan (maks. 31 hari).');
+    setBusy('plan');
+    try {
+      const p = await api.get<ExportPlan>(`/admin/audit-logs/export/plan${qs(base)}`);
+      setPlan(p);
+      if (p.total === 0) setMsg('Tidak ada data pada rentang ini.');
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Gagal menyiapkan ekspor');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const download = async (part: { part: number; cursor: string | null }) => {
+    setErr('');
+    setBusy(part.part);
+    try {
+      const res = await fetch(`${BASE}/admin/audit-logs/export${qs({ ...base, part: part.part, cursor: part.cursor ?? '' })}`, { credentials: 'include' });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error(j.message ?? 'Gagal mengunduh bagian ekspor');
+      }
+      const name = /filename="?([^";]+)"?/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? `audit-log-bagian-${part.part}.xlsx`;
+      const url = URL.createObjectURL(await res.blob());
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = name;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Gagal mengunduh bagian ekspor');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <div className="space-y-2 rounded-xl border border-slate-900/[0.08] p-3 md:col-span-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <Button variant="secondary" loading={busy === 'plan'} onClick={loadPlan}>
+          Ekspor Excel…
+        </Button>
+        <span className="text-xs text-ink/55">Khusus SuperAdmin · sesuai filter di atas · rentang tanggal wajib, maks. 31 hari · dipecah per 20.000 baris.</span>
+      </div>
+      {err && <Alert tone="error">{err}</Alert>}
+      {msg && <p className="text-sm text-ink/60">{msg}</p>}
+      {plan && plan.total > 0 && (
+        <div className="space-y-1 text-sm">
+          <p>
+            Total <b>{plan.total.toLocaleString('id-ID')}</b> baris → {plan.parts.length} file.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {plan.parts.map((p) => (
+              <Button key={p.part} size="sm" variant="ghost" loading={busy === p.part} disabled={busy !== null} onClick={() => download(p)}>
+                Bagian {p.part} ({p.rows.toLocaleString('id-ID')} baris) ↓
+              </Button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function AuditLog() {
+  const { user } = useAuth();
+  const isSuper = !!user?.roles.includes('SuperAdmin');
   // Nilai di kolom filter (draf) dan filter yang benar-benar dipakai (diterapkan lewat tombol)
   const [draft, setDraft] = useState({ user_email: '', action_type: '', ip_address: '', date_from: '', date_to: '' });
   const [applied, setApplied] = useState(draft);
@@ -81,6 +169,7 @@ export default function AuditLog() {
               Reset
             </Button>
           </div>
+          {isSuper && <ExportPanel filters={applied} />}
         </>
       }
       listTitle={meta ? `Log (${meta.total})` : 'Log'}

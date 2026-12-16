@@ -4,6 +4,7 @@ import { AppError, ValidationError } from '../../lib/AppError.js';
 import { loanCancelledByStaff, loanDecision, loanSubmitted } from '../../lib/emailTemplates.js';
 import type { ErrorCode } from '../../lib/errors.js';
 import { notifyRoles, sendEmailLogged } from '../../lib/notify.js';
+import { getLateToleranceMinutes, lateCondition, timelinessColumns } from '../../lib/loanTimeliness.js';
 import { getSetting, getTemplate } from '../../lib/settings.js';
 import { writeAudit } from '../../lib/assetRef.js';
 import { callProcedure, query, sql } from '../../lib/sql.js';
@@ -110,14 +111,16 @@ export async function submit(input: CreateLoanInput, ip?: string) {
 /* ---------------- Daftar & detail (FSD-2.11) ---------------- */
 export async function list(q: ListLoanQuery, page: number, perPage: number) {
   const where: string[] = [];
-  const params: Record<string, unknown> = { offset: (page - 1) * perPage, limit: perPage };
+  const params: Record<string, unknown> = { offset: (page - 1) * perPage, limit: perPage, tol: await getLateToleranceMinutes() };
   if (q.status) { where.push('lr.status = @status'); params.status = q.status; }
   if (q.q) { where.push('(lr.loan_code LIKE @q OR lr.borrower_name LIKE @q OR lr.borrower_org LIKE @q)'); params.q = `%${q.q}%`; }
+  if (q.late) where.push(lateCondition('lr'));
   const w = where.length ? `WHERE ${where.join(' AND ')}` : '';
   const rows = await query(
     `SELECT lr.loan_id, lr.loan_code, lr.request_type, lr.borrower_name, lr.borrower_org, lr.room_id, r.room_name,
             (SELECT STRING_AGG(g.label, N', ') FROM (SELECT a.asset_name + CASE WHEN COUNT(*) > 1 THEN N' (' + CAST(COUNT(*) AS NVARCHAR(10)) + N'x)' ELSE N'' END AS label FROM loan_items li JOIN assets a ON a.asset_id = li.asset_id WHERE li.loan_id = lr.loan_id GROUP BY a.asset_name) g) AS asset_names,
-            lr.use_facilities, lr.start_at, lr.end_at, lr.status, lr.created_at
+            lr.use_facilities, lr.start_at, lr.end_at, lr.status, lr.created_at, lr.returned_at,
+            ${timelinessColumns('lr')}
      FROM loan_requests lr LEFT JOIN rooms r ON r.room_id = lr.room_id
      ${w}
      ORDER BY CASE WHEN lr.status = N'MENUNGGU' THEN 0 ELSE 1 END, lr.start_at DESC
@@ -130,13 +133,14 @@ export async function list(q: ListLoanQuery, page: number, perPage: number) {
 
 export async function get(key: string) {
   const rows = await query<Record<string, unknown> & { loan_id: string; loan_code: string; borrower_name: string }>(
-    `SELECT lr.*, r.room_name, u.full_name AS reviewed_by_name, w.workflow_name
+    `SELECT lr.*, r.room_name, u.full_name AS reviewed_by_name, w.workflow_name,
+            ${timelinessColumns('lr')}
      FROM loan_requests lr
      LEFT JOIN rooms r ON r.room_id = lr.room_id
      LEFT JOIN users u ON u.user_id = lr.reviewed_by
      LEFT JOIN workflows w ON w.workflow_id = lr.workflow_id
      WHERE ${KEY_WHERE}`,
-    { key },
+    { key, tol: await getLateToleranceMinutes() },
   );
   const loan = rows[0];
   if (!loan) throw new AppError('ERR-DATA-01', 'Pengajuan tidak ditemukan');

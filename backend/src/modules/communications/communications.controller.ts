@@ -5,6 +5,8 @@ import { asyncHandler } from '../../lib/asyncHandler.js';
 import { created, ok, paginated } from '../../lib/response.js';
 
 import type {
+  ManageAnnouncementsQuery,
+  UpdateAnnouncementInput,
   AnnouncementsQuery,
   CreateAnnouncementInput,
   CreateTemplateInput,
@@ -147,3 +149,18 @@ export const updateNotificationConsent = asyncHandler(
     );
   },
 );
+
+// GET /announcements/manage — daftar semua status (pengelola)
+export const listManagedAnnouncements = asyncHandler(async (req, res) => {
+  const q = req.query as unknown as ManageAnnouncementsQuery;
+  const result = await service.listManagedAnnouncements(q);
+  return paginated(res, result.rows, q.page, q.per_page, result.total);
+});
+
+// PATCH /announcements/:id — edit selama TERJADWAL
+export const updateAnnouncement = asyncHandler(async (req, res) =>
+  ok(res, await service.updateAnnouncement(req.params.id, req.body as UpdateAnnouncementInput, req.user!, req.ip), 'Pengumuman diperbarui'));
+
+// POST /announcements/:id/cancel — batalkan selama TERJADWAL
+export const cancelAnnouncement = asyncHandler(async (req, res) =>
+  ok(res, await service.cancelAnnouncement(req.params.id, req.user!, req.ip), 'Pengumuman dibatalkan'));

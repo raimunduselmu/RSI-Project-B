@@ -26,6 +26,7 @@ export const donationIdParam = z.object({
 // FSD-2.32: daftar donatur dan pencarian.
 export const listDonorsQuery = z.object({
   q: z.string().trim().max(100).optional(),
+  include_inactive: z.enum(['1']).optional(),
   page: z.coerce.number().int().min(1).default(1),
   per_page: z.coerce.number().int().min(1).max(100).default(15),
 });
@@ -185,6 +186,18 @@ export const createDonationCorrectionSchema = z.object({
     'Minimal satu data koreksi harus diisi',
   ),
 });
+
+// Edit donatur (soft delete lewat /deactivate, tidak ada hapus permanen)
+export const updateDonorSchema = z
+  .object({
+    donor_name: z.string().trim().min(1, 'Nama donatur wajib diisi').max(150).optional(),
+    phone: optionalPhone,
+    email: optionalEmail,
+    consent_public: z.boolean().optional(),
+  })
+  .refine((d) => Object.values(d).some((v) => v !== undefined), 'Tidak ada data yang diubah');
+export const donorIdParam = z.object({ id: z.coerce.number().int().positive() });
+export type UpdateDonorInput = z.infer<typeof updateDonorSchema>;
 
 export type ListDonorsQuery = z.infer<typeof listDonorsQuery>;
 export type CreateDonorInput = z.infer<typeof createDonorSchema>;

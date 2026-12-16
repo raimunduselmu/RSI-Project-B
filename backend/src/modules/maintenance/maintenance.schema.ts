@@ -2,7 +2,7 @@
 import { z } from 'zod';
 import { todayWib } from '../../lib/time.js';
 
-const CONDITIONS = ['BAIK', 'RUSAK_RINGAN', 'RUSAK_BERAT'] as const;
+const CONDITIONS = ['BAIK', 'RUSAK'] as const;
 const ymdStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Format tanggal YYYY-MM-DD');
 const emptyToUndef = (v: unknown) => (v === '' || v === null ? undefined : v);
 

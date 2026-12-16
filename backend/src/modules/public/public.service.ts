@@ -228,8 +228,7 @@ interface TransparencySummaryRow {
   total_assets: number | string;
 
   condition_good: number | string;
-  condition_light_damage: number | string;
-  condition_heavy_damage: number | string;
+  condition_damaged: number | string;
 
   status_available: number | string;
   status_borrowed: number | string;
@@ -358,17 +357,10 @@ export async function getDonorTransparency(
 
          SUM(
            CASE
-             WHEN asset_condition = N'RUSAK_RINGAN'
+             WHEN asset_condition = N'RUSAK'
              THEN 1 ELSE 0
            END
-         ) AS condition_light_damage,
-
-         SUM(
-           CASE
-             WHEN asset_condition = N'RUSAK_BERAT'
-             THEN 1 ELSE 0
-           END
-         ) AS condition_heavy_damage,
+         ) AS condition_damaged,
 
          SUM(
            CASE
@@ -451,12 +443,7 @@ export async function getDonorTransparency(
 
       by_condition: {
         BAIK: numberValue(summary?.condition_good),
-        RUSAK_RINGAN: numberValue(
-          summary?.condition_light_damage,
-        ),
-        RUSAK_BERAT: numberValue(
-          summary?.condition_heavy_damage,
-        ),
+        RUSAK: numberValue(summary?.condition_damaged),
       },
 
       by_status: {

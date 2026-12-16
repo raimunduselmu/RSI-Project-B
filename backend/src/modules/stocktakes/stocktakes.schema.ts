@@ -21,7 +21,7 @@ export const checkItemSchema = z
   .object({
     found: z.boolean({ required_error: 'Tandai ditemukan atau tidak' }),
     actual_location: z.preprocess(emptyToUndef, z.string().trim().max(100).optional()),
-    actual_condition: z.enum(['BAIK', 'RUSAK_RINGAN', 'RUSAK_BERAT']).optional(),
+    actual_condition: z.enum(['BAIK', 'RUSAK']).optional(),
     note: z.preprocess(emptyToUndef, z.string().trim().max(1000).optional()),
   })
   .superRefine((d, ctx) => {

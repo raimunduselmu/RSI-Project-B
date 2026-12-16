@@ -31,7 +31,7 @@ export const updateIncidentSchema = z
     responsible_name: z.preprocess(emptyToUndef, z.string().trim().max(150).optional()),
     /** Saat SELESAI: status aset sesudahnya (AF-2: hilang ditemukan → TERSEDIA). Kosong = tidak diubah */
     asset_status_after: z.enum(['TERSEDIA', 'PEMELIHARAAN', 'HILANG', 'NONAKTIF']).optional(),
-    asset_condition_after: z.enum(['BAIK', 'RUSAK_RINGAN', 'RUSAK_BERAT']).optional(),
+    asset_condition_after: z.enum(['BAIK', 'RUSAK']).optional(),
   })
   .refine((d) => Object.keys(d).length > 0, { message: 'Tidak ada data yang diubah' })
   .superRefine((d, ctx) => {

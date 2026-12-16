@@ -2,6 +2,7 @@
 import { AppError } from '../../lib/AppError.js';
 import { writeAudit, ymd } from '../../lib/assetRef.js';
 import { rupiah } from '../../lib/format.js';
+import { getLateToleranceMinutes, timelinessColumns } from '../../lib/loanTimeliness.js';
 import { buildTablePdf, type PdfColumn } from '../../lib/pdf.js';
 import { query } from '../../lib/sql.js';
 import { todayWib } from '../../lib/time.js';
@@ -67,7 +68,7 @@ export async function inventoryReport(q: InventoryReportQuery): Promise<ReportRe
       category_id: cat,
       summary: {
         total_aset: sum('total'),
-        kondisi: { baik: sum('kondisi_baik'), rusak_ringan: sum('kondisi_rusak_ringan'), rusak_berat: sum('kondisi_rusak_berat') },
+        kondisi: { baik: sum('kondisi_baik'), rusak: sum('kondisi_rusak') },
         status: {
           tersedia: sum('status_tersedia'), dipinjam: sum('status_dipinjam'), digunakan: sum('status_digunakan'),
           pemeliharaan: sum('status_pemeliharaan'), hilang: sum('status_hilang'), nonaktif: sum('status_nonaktif'),
@@ -85,14 +86,16 @@ export async function inventoryReport(q: InventoryReportQuery): Promise<ReportRe
 
   if (q.report_type === 'PEMINJAMAN') {
     const catFilter = `(@c IS NULL OR EXISTS (SELECT 1 FROM loan_items li JOIN assets a ON a.asset_id = li.asset_id WHERE li.loan_id = lr.loan_id AND a.category_id = @c))`;
+    const tol = await getLateToleranceMinutes();
     const rows = await query(
       `SELECT lr.loan_code, lr.request_type, lr.borrower_name, lr.borrower_org, lr.purpose,
               COALESCE(r.room_name, (SELECT STRING_AGG(a.asset_code, N', ') FROM loan_items li JOIN assets a ON a.asset_id = li.asset_id WHERE li.loan_id = lr.loan_id)) AS objek,
-              lr.start_at, lr.end_at, lr.status
+              lr.start_at, lr.end_at, lr.status, lr.returned_at,
+              ${timelinessColumns('lr')}
        FROM loan_requests lr LEFT JOIN rooms r ON r.room_id = lr.room_id
        WHERE lr.start_at >= ${DAY_FROM} AND lr.start_at < ${DAY_TO} AND ${catFilter}
        ORDER BY lr.start_at`,
-      p,
+      { ...p, tol },
     );
     const [usage] = await query<{ total: number; selesai: number }>(
       `SELECT COUNT(*) AS total, SUM(CASE WHEN ur.status = N'SELESAI' THEN 1 ELSE 0 END) AS selesai
@@ -104,7 +107,15 @@ export async function inventoryReport(q: InventoryReportQuery): Promise<ReportRe
     for (const r of rows) byStatus[String(r.status)] = (byStatus[String(r.status)] ?? 0) + 1;
     return {
       report_type: q.report_type, range, category_id: cat,
-      summary: { total_pengajuan: rows.length, per_status: byStatus, pemakaian_internal: { total: usage.total, selesai: usage.selesai ?? 0 } },
+      summary: {
+        total_pengajuan: rows.length, per_status: byStatus,
+        pengembalian: {
+          tepat_waktu: rows.filter((r) => r.return_timeliness === 'TEPAT_WAKTU').length,
+          terlambat: rows.filter((r) => r.return_timeliness === 'TERLAMBAT').length,
+          terlambat_belum_kembali: rows.filter((r) => r.return_timeliness === 'TERLAMBAT_BELUM_KEMBALI').length,
+          toleransi_menit: tol,
+        },
+        pemakaian_internal: { total: usage.total, selesai: usage.selesai ?? 0 } },
       rows,
     };
   }
@@ -168,6 +179,7 @@ const COLUMNS: Record<string, (PdfColumn & { xw?: number })[]> = {
     { header: 'Peminjam', key: 'borrower_name', width: 1.4 }, { header: 'Organisasi', key: 'borrower_org', width: 1.2 },
     { header: 'Ruangan/Aset', key: 'objek', width: 1.8 }, { header: 'Mulai (UTC)', key: 'start_at', width: 1.2 },
     { header: 'Selesai (UTC)', key: 'end_at', width: 1.2 }, { header: 'Status', key: 'status', width: 1 },
+    { header: 'Kembali (UTC)', key: 'returned_at', width: 1.2 }, { header: 'Ketepatan', key: 'return_timeliness', width: 1.2 },
   ],
   PEMELIHARAAN: [
     { header: 'Tanggal', key: 'performed_date', width: 1 }, { header: 'Kode', key: 'asset_code', width: 1.1 },

@@ -29,6 +29,7 @@ import {
   listDocumentsQuerySchema,
   createDocumentSchema,
   downloadDocumentQuerySchema,
+  updateDocumentSchema,
 } from './documents.schema.js';
 
 const authed = [
@@ -92,6 +93,13 @@ documentsRoutes.get(
   validate(downloadDocumentQuerySchema, 'query'),
   c.download,
 );
+
+// PATCH /documents/:id  (edit metadata)
+documentsRoutes.patch('/:id', ...authed, validate(idParam, 'params'), validate(updateDocumentSchema, 'body'), c.update);
+
+// POST /documents/:id/archive | /restore  (soft delete)
+documentsRoutes.post('/:id/archive', ...authed, validate(idParam, 'params'), c.archive);
+documentsRoutes.post('/:id/restore', ...authed, validate(idParam, 'params'), c.restore);
 
 // GET /documents/:id
 documentsRoutes.get(

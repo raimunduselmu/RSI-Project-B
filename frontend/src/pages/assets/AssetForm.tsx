@@ -30,7 +30,7 @@ export default function AssetForm() {
   const { id } = useParams();
   const isEdit = !!id;
 
-  const { data: categories } = useFetch<Category[]>('/asset-categories');
+  const { data: categories } = useFetch<Category[]>(isEdit ? '/asset-categories?all=1' : '/asset-categories');
   const { data: current, error: loadError } = useFetch<AssetFull>(isEdit ? `/assets/${id}` : null);
 
   const [f, setF] = useState(EMPTY);
@@ -140,7 +140,7 @@ export default function AssetForm() {
           ))}
         </Select>
         <Input no={3} label="Lokasi Saat Ini" required maxLength={100} value={f.location_text} onChange={(e) => set('location_text', e.target.value)} error={err('location_text')} />
-        <Select no={4} label="Kondisi" required value={f.asset_condition} onChange={(e) => set('asset_condition', e.target.value)} options={['BAIK', 'RUSAK_RINGAN', 'RUSAK_BERAT']} />
+        <Select no={4} label="Kondisi" required value={f.asset_condition} onChange={(e) => set('asset_condition', e.target.value)} options={['BAIK', 'RUSAK']} />
         <div className="space-y-1.5">
           <p className="field-label">Dapat Dipinjam</p>
           <div className="flex h-[42px] items-center">

@@ -6,7 +6,7 @@ import { Card } from '@/components/ui/Card';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { api } from '@/lib/api';
 
-type AssetCondition = 'BAIK' | 'RUSAK_RINGAN' | 'RUSAK_BERAT';
+type AssetCondition = 'BAIK' | 'RUSAK';
 type ItemState = 'BELUM' | 'DITEMUKAN' | 'TIDAK_DITEMUKAN';
 
 interface StocktakePeriod {
@@ -896,8 +896,7 @@ export default function StocktakeList() {
                           >
                             <option value="">Pilih kondisi</option>
                             <option value="BAIK">Baik</option>
-                            <option value="RUSAK_RINGAN">Rusak Ringan</option>
-                            <option value="RUSAK_BERAT">Rusak Berat</option>
+                            <option value="RUSAK">Rusak</option>
                           </select>
                         </div>
 

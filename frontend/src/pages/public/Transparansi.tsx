@@ -22,7 +22,7 @@ interface Asset {
 interface Data {
   summary: {
     total_assets: number;
-    by_condition: { BAIK: number; RUSAK_RINGAN: number; RUSAK_BERAT: number };
+    by_condition: { BAIK: number; RUSAK: number };
     by_status: { DIPINJAM: number };
     total_utilization: number;
   };
@@ -41,7 +41,7 @@ export default function Transparansi() {
 
   const s = data?.summary;
   const receipts = (data?.financial_summary ?? []).reduce((a, f) => a + Number(f.total_public_receipts), 0);
-  const bad = s ? s.by_condition.RUSAK_RINGAN + s.by_condition.RUSAK_BERAT : 0;
+  const bad = s ? s.by_condition.RUSAK : 0;
   const rows = data?.assets ?? [];
   // 404 ERR-DATA-01 = belum ada data sama sekali → bukan kesalahan teknis
   const empty = error?.code === 'ERR-DATA-01' || error?.status === 404;

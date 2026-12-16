@@ -39,7 +39,7 @@ interface MaintenanceLog {
   asset_id: string;
   performed_date: string;
   performed_by: string;
-  result_condition: 'BAIK' | 'RUSAK_RINGAN' | 'RUSAK_BERAT';
+  result_condition: 'BAIK' | 'RUSAK';
   notes: string | null;
   created_at: string;
 }
@@ -700,8 +700,7 @@ export default function MaintenanceList() {
                     className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm outline-none focus:border-ember-500"
                   >
                     <option value="BAIK">Baik</option>
-                    <option value="RUSAK_RINGAN">Rusak Ringan</option>
-                    <option value="RUSAK_BERAT">Rusak Berat</option>
+                    <option value="RUSAK">Rusak</option>
                   </select>
                 </div>
 

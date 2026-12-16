@@ -42,9 +42,10 @@ export default function DocumentList() {
   const [error, setError] = useState<ApiError | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [fileKey, setFileKey] = useState(0); // untuk mengosongkan input file
+  const [showArchived, setShowArchived] = useState(false);
 
   const { data: cats } = useFetch<Category[]>('/document-categories');
-  const { rows, error: listError, reload } = usePaged<Doc>(`/documents${qs({ q, per_page: 50 })}`);
+  const { rows, error: listError, reload } = usePaged<Doc>(`/documents${qs({ q, archived: showArchived ? '1' : '', per_page: 50 })}`);
   const err = (k: string) => error?.details?.[k]?.[0];
 
   const submit = async (e: FormEvent) => {
@@ -79,6 +80,38 @@ export default function DocumentList() {
     }
   };
 
+  /** Ubah judul & nomor dokumen (isi file tidak berubah; versi baru lewat unggah ulang) */
+  const editDoc = async (d: Doc) => {
+    const t = window.prompt('Judul dokumen:', d.title);
+    if (t === null) return;
+    const no = window.prompt('Nomor dokumen (kosongkan bila tidak ada):', d.document_no ?? '');
+    if (no === null) return;
+    setError(null);
+    setSuccess(null);
+    try {
+      await api.patch(`/documents/${d.document_id}`, { title: t.trim() || d.title, document_no: no.trim() || null });
+      setSuccess('Dokumen diperbarui.');
+      reload();
+    } catch (e2) {
+      setError(e2 as ApiError);
+    }
+  };
+
+  /** Soft delete: dokumen & semua versinya tetap tersimpan, hanya disembunyikan dari daftar aktif */
+  const archiveDoc = async (d: Doc) => {
+    const archive = !showArchived;
+    if (archive && !window.confirm(`Arsipkan dokumen "${d.title}"? Dokumen disembunyikan dari daftar, bisa dipulihkan.`)) return;
+    setError(null);
+    setSuccess(null);
+    try {
+      await api.post(`/documents/${d.document_id}/${archive ? 'archive' : 'restore'}`, {});
+      setSuccess(archive ? 'Dokumen diarsipkan.' : 'Dokumen dipulihkan.');
+      reload();
+    } catch (e2) {
+      setError(e2 as ApiError);
+    }
+  };
+
   const toggleRole = (r: string) => setRoles((cur) => (cur.includes(r) ? cur.filter((x) => x !== r) : [...cur, r]));
 
   return (
@@ -86,7 +119,14 @@ export default function DocumentList() {
       code="SCR-38"
       eyebrow="Dokumen"
       title="Dokumen & Arsip"
-      actions={<input className="field !w-72" placeholder="Cari judul, nomor, kata kunci…" value={q} onChange={(e) => setQ(e.target.value)} />}
+      actions={
+        <span className="flex items-center gap-3">
+          <label className="flex items-center gap-1.5 whitespace-nowrap text-sm text-ink/70">
+            <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} /> Tampilkan arsip
+          </label>
+          <input className="field !w-72" placeholder="Cari judul, nomor, kata kunci…" value={q} onChange={(e) => setQ(e.target.value)} />
+        </span>
+      }
       formSide="left"
       formTitle="Unggah Dokumen"
       submitLabel="Unggah"
@@ -150,6 +190,22 @@ export default function DocumentList() {
             <a className="whitespace-nowrap font-mono text-xs text-ink/70 hover:text-ink" href={`${BASE}/documents/${encodeURIComponent(d.document_id)}/download`} target="_blank" rel="noreferrer">
               Unduh ↓
             </a>
+          ),
+        },
+        {
+          header: '',
+          align: 'right',
+          cell: (d) => (
+            <span className="flex justify-end gap-3 whitespace-nowrap font-mono text-xs text-ink/70">
+              {!showArchived && (
+                <button type="button" className="hover:text-ink" onClick={() => editDoc(d)}>
+                  Ubah
+                </button>
+              )}
+              <button type="button" className="hover:text-ink" onClick={() => archiveDoc(d)}>
+                {showArchived ? 'Pulihkan' : 'Arsipkan'}
+              </button>
+            </span>
           ),
         },
       ]}

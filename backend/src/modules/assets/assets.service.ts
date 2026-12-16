@@ -79,8 +79,8 @@ export async function create(input: CreateAssetInput, user: AuthUser, ip?: strin
   return withTransaction(user, ip, async (tx) => {
     // Kunci agar dua registrasi bersamaan tidak mendapat kode yang sama
     await query(`EXEC sp_getapplock @Resource = N'asset_code', @LockMode = N'Exclusive', @LockOwner = N'Transaction'`, {}, tx);
-    const cat = await query(`SELECT category_id FROM asset_categories WHERE category_id = @cat`, { cat: input.category_id }, tx);
-    if (!cat[0]) throw new AppError('ERR-VAL-01', 'Kategori tidak ditemukan', { category_id: ['Kategori tidak ditemukan'] });
+    const cat = await query(`SELECT category_id FROM asset_categories WHERE category_id = @cat AND is_active = 1`, { cat: input.category_id }, tx);
+    if (!cat[0]) throw new AppError('ERR-VAL-01', 'Kategori tidak ditemukan atau sudah dinonaktifkan', { category_id: ['Kategori tidak ditemukan atau nonaktif'] });
 
     const created: { asset_id: string; asset_code: string }[] = [];
     for (let i = 0; i < (input.quantity ?? 1); i++) {

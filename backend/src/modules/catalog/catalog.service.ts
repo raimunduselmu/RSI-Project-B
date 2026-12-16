@@ -11,10 +11,10 @@ function buildSet(input: Record<string, unknown>, allowed: string[]) {
 }
 
 /* ---------------- Kategori aset ---------------- */
-export const listCategories = () =>
-  query(`SELECT category_id, category_code, category_name, maintenance_default_days,
+export const listCategories = (includeInactive = false) =>
+  query(`SELECT category_id, category_code, category_name, maintenance_default_days, is_active,
                 (SELECT COUNT(*) FROM assets a WHERE a.category_id = c.category_id AND a.is_deleted = 0) AS asset_count
-         FROM asset_categories c ORDER BY category_name`);
+         FROM asset_categories c ${includeInactive ? '' : 'WHERE c.is_active = 1'} ORDER BY category_name`);
 
 export async function createCategory(input: CreateCategoryInput) {
   try {
@@ -32,7 +32,7 @@ export async function createCategory(input: CreateCategoryInput) {
 }
 
 export async function updateCategory(id: number, input: UpdateCategoryInput) {
-  const set = buildSet(input, ['category_name', 'maintenance_default_days']);
+  const set = buildSet(input, ['category_name', 'maintenance_default_days', 'is_active']);
   if (set.empty) throw new AppError('ERR-VAL-01', 'Tidak ada data yang diubah');
   const rows = await query(`UPDATE asset_categories SET ${set.sql} OUTPUT inserted.* WHERE category_id = @id`, { ...set.params, id });
   if (!rows[0]) throw new AppError('ERR-DATA-01');
