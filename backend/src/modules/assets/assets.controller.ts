@@ -27,7 +27,7 @@ export const codePreview = asyncHandler(async (req, res) => ok(res, await servic
 export const create = asyncHandler(async (req, res) => {
   const photo = req.file ? await saveFile(req.file.buffer, req.file.originalname, 'assets') : undefined;
   const a = await service.create(req.body, req.user!, req.ip, photo);
-  created(res, await service.get(a.asset_id, true), `Aset terdaftar dengan kode ${a.asset_code}`);
+  created(res, await service.get(a.asset_id, true), a.count > 1 ? `${a.count} aset terdaftar (kode ${a.asset_code} s.d. ${a.last_code})` : `Aset terdaftar dengan kode ${a.asset_code}`);
 });
 
 export const update = asyncHandler(async (req, res) => {
@@ -87,3 +87,7 @@ export const deleteDocument = asyncHandler(async (req, res) => {
   await extras.deleteDocument(req.params.id, req.params.docId, req.user!, req.ip);
   ok(res, null, 'Dokumen dihapus');
 });
+
+/** PATCH /:id/documents/:docId  —  Edit judul/jenis dokumen aset */
+export const updateDocument = asyncHandler(async (req, res) =>
+  ok(res, await extras.updateDocumentMeta(req.params.id, req.params.docId, req.body, req.user!, req.ip), 'Dokumen diperbarui'));

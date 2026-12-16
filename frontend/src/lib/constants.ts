@@ -2,6 +2,7 @@
 import type { IconName } from '@/components/ui/Icon';
 
 export type RoleName =
+  | 'SuperAdmin'
   | 'Admin'
   | 'Sarpras'
   | 'PHT'

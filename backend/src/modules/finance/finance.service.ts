@@ -7,7 +7,7 @@ import { removeFile } from '../../lib/storage.js';
 import { isUniqueViolation, query, withTransaction } from '../../lib/sql.js';
 import { todayWib } from '../../lib/time.js';
 import type { AuthUser } from '../../types/express.js';
-import type { CreateBudgetInput, CreateCashInput, ListCashQuery, UpdateBudgetInput } from './finance.schema.js';
+import type { CreateBudgetInput, CreateCashInput, ListCashQuery, UpdateBudgetInput, UpdateCashInput } from './finance.schema.js';
 import { rupiah } from '../../lib/format.js';
 import { writeAudit } from '../../lib/assetRef.js';
 import { buildXlsx } from '../../lib/xlsx.js';
@@ -333,4 +333,48 @@ export async function exportReport(periodId: number | undefined, user: AuthUser,
   });
   const safe = r.period.period_name.replace(/[^\w-]+/g, '-');
   return { file, filename: `laporan-keuangan-${safe}.xlsx`, mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };
+}
+
+/* ---------------- Edit / batalkan kas keluar yang masih menunggu persetujuan ---------------- */
+async function ownPendingCash(id: string, user: AuthUser) {
+  const r = await getCashRow(id);
+  if (r.status !== 'MENUNGGU_PERSETUJUAN') throw new AppError('ERR-KAS-03', 'Hanya transaksi yang menunggu persetujuan yang dapat diubah atau dibatalkan');
+  const own = !!r.created_by && r.created_by.toLowerCase() === user.id.toLowerCase();
+  if (!own && !user.roles.includes('Admin')) throw new AppError('ERR-AUTH-03', 'Hanya pengaju yang dapat mengubah atau membatalkan pengajuan ini');
+  return r;
+}
+
+export async function updatePendingCash(id: string, input: UpdateCashInput, user: AuthUser, ip?: string) {
+  await ownPendingCash(id, user);
+  const sets: string[] = [];
+  const params: Record<string, unknown> = { id };
+  if (input.amount !== undefined) { sets.push('amount = @a'); params.a = input.amount; }
+  if (input.category !== undefined) { sets.push('category = @c'); params.c = input.category; }
+  if (input.transaction_date !== undefined) { sets.push('transaction_date = @d'); params.d = input.transaction_date; }
+  if (input.description !== undefined) { sets.push('description = @desc'); params.desc = input.description; }
+  const n = await withTransaction(user, ip, async (tx) => {
+    const res = await query<{ n: number }>(
+      `UPDATE cash_transactions SET ${sets.join(', ')} WHERE transaction_id = @id AND status = N'MENUNGGU_PERSETUJUAN'; SELECT @@ROWCOUNT AS n;`,
+      params,
+      tx,
+    );
+    return res[0]?.n ?? 0;
+  });
+  if (!n) throw new AppError('ERR-KAS-03', 'Transaksi sudah diputuskan dan tidak dapat diubah');
+  return getCash(id);
+}
+
+export async function cancelPendingCash(id: string, user: AuthUser, ip?: string) {
+  await ownPendingCash(id, user);
+  const n = await withTransaction(user, ip, async (tx) => {
+    const res = await query<{ n: number }>(
+      `UPDATE cash_transactions SET status = N'DIBATALKAN' WHERE transaction_id = @id AND status = N'MENUNGGU_PERSETUJUAN'; SELECT @@ROWCOUNT AS n;`,
+      { id },
+      tx,
+    );
+    return res[0]?.n ?? 0;
+  });
+  if (!n) throw new AppError('ERR-KAS-03', 'Transaksi sudah diputuskan dan tidak dapat dibatalkan');
+  await writeAudit({ userId: user.id, username: user.username, action: 'CASH_CANCELLED', resourceType: 'cash_transactions', resourceId: id, detail: {}, ip });
+  return getCash(id);
 }

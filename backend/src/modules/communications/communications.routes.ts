@@ -17,6 +17,9 @@ import * as c from './communications.controller.js';
 
 import {
   announcementsQuerySchema,
+  announcementIdParamSchema,
+  manageAnnouncementsQuerySchema,
+  updateAnnouncementSchema,
   createAnnouncementSchema,
   createTemplateSchema,
   updateTemplateSchema,
@@ -59,6 +62,11 @@ communicationsRoutes.get(
   validate(announcementsQuerySchema, 'query'),
   c.listPublicAnnouncements,
 );
+
+// Kelola: daftar semua status, edit, dan batalkan (rute statis /manage sebelum /:id)
+communicationsRoutes.get('/announcements/manage', ...announcementManagers, validate(manageAnnouncementsQuerySchema, 'query'), c.listManagedAnnouncements);
+communicationsRoutes.patch('/announcements/:id', ...announcementManagers, validate(announcementIdParamSchema, 'params'), validate(updateAnnouncementSchema, 'body'), c.updateAnnouncement);
+communicationsRoutes.post('/announcements/:id/cancel', ...announcementManagers, validate(announcementIdParamSchema, 'params'), c.cancelAnnouncement);
 
 // ============================================================
 // FSD-2.38 — CREATE ANNOUNCEMENT

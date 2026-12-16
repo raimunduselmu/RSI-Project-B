@@ -27,7 +27,7 @@ export const usageReportItems = mssqlTable('usage_report_items', {
   reportItemId: uniqueidentifier('report_item_id').primaryKey().default(sql`NEWID()`),
   reportId: uniqueidentifier('report_id').notNull().references(() => usageReports.reportId),
   assetId: uniqueidentifier('asset_id').notNull().references(() => assets.assetId),
-  conditionAfter: nvarchar('condition_after', { length: 20 }), // BAIK | RUSAK_RINGAN | RUSAK_BERAT
+  conditionAfter: nvarchar('condition_after', { length: 20 }), // BAIK | RUSAK
 });
 
 /** FSD-2.14 Jadwal pemeliharaan */
@@ -49,7 +49,7 @@ export const maintenanceLogs = mssqlTable('maintenance_logs', {
   assetId: uniqueidentifier('asset_id').notNull().references(() => assets.assetId),
   performedDate: dateOnly('performed_date').notNull(),
   performedBy: nvarchar('performed_by', { length: 100 }).notNull(),
-  resultCondition: nvarchar('result_condition', { length: 20 }).notNull(), // BAIK | RUSAK_RINGAN | RUSAK_BERAT
+  resultCondition: nvarchar('result_condition', { length: 20 }).notNull(), // BAIK | RUSAK
   notes: nvarchar('notes', { length: 'max' }),
   createdAt: datetime2('created_at').notNull().default(sql`SYSUTCDATETIME()`),
 });

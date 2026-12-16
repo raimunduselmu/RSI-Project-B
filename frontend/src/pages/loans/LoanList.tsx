@@ -11,17 +11,32 @@ import { tanggalJam } from '@/lib/format';
 import type { LoanDetail, LoanRow } from '@/lib/types';
 
 const STATUSES = ['MENUNGGU', 'DISETUJUI', 'DIAMBIL', 'SELESAI', 'DITOLAK', 'DIBATALKAN'];
-const CONDITIONS = ['BAIK', 'RUSAK_RINGAN', 'RUSAK_BERAT'];
+const CONDITIONS = ['BAIK', 'RUSAK'];
 
 const jam = (d: string) => new Intl.DateTimeFormat('id-ID', { timeStyle: 'short' }).format(new Date(d));
 const jadwal = (l: { start_at: string; end_at: string }) => `${tanggalJam(l.start_at)}–${jam(l.end_at)}`;
 /** Label status di layar: ruangan DIAMBIL = kunci sudah diserahkan; DIAMBIL lewat jam selesai = terlambat dikembalikan. */
-function statusView(l: Pick<LoanRow, 'status' | 'request_type' | 'end_at'>): { label?: string; tone?: 'red' | 'blue' } {
-  if (l.status === 'DIAMBIL' && new Date(l.end_at).getTime() < Date.now()) return { label: 'TERLAMBAT', tone: 'red' };
+function statusView(l: Pick<LoanRow, 'status' | 'request_type' | 'return_timeliness'>): { label?: string; tone?: 'red' | 'blue' } {
+  if (l.return_timeliness === 'TERLAMBAT_BELUM_KEMBALI') return { label: 'TERLAMBAT', tone: 'red' };
   if (l.status === 'DIAMBIL' && l.request_type === 'RUANGAN') return { label: 'KUNCI DISERAHKAN', tone: 'blue' };
   return {};
 }
-const StatusBadge = ({ l }: { l: Pick<LoanRow, 'status' | 'request_type' | 'end_at'> }) => <Badge status={l.status} {...statusView(l)} />;
+const StatusBadge = ({ l }: { l: Pick<LoanRow, 'status' | 'request_type' | 'return_timeliness'> }) => <Badge status={l.status} {...statusView(l)} />;
+
+/** "2 jam 15 menit" dari jumlah menit */
+const lamaTerlambat = (m?: number | null) => {
+  if (!m || m <= 0) return '';
+  const h = Math.floor(m / 60), mm = m % 60;
+  return [h ? `${h} jam` : '', mm ? `${mm} menit` : ''].filter(Boolean).join(' ');
+};
+
+/** Ketepatan pengembalian: hijau bila tepat waktu, merah + lama terlambat bila terlambat. */
+const TimelinessBadge = ({ l }: { l: Pick<LoanRow, 'return_timeliness' | 'late_minutes'> }) => {
+  if (l.return_timeliness === 'TEPAT_WAKTU') return <Badge status="TEPAT_WAKTU" label="Tepat waktu" tone="green" />;
+  if (l.return_timeliness === 'TERLAMBAT') return <Badge status="TERLAMBAT" label={`Terlambat ${lamaTerlambat(l.late_minutes)}`.trim()} tone="red" />;
+  if (l.return_timeliness === 'TERLAMBAT_BELUM_KEMBALI') return <Badge status="TERLAMBAT" label={`Belum kembali · +${lamaTerlambat(l.late_minutes)}`} tone="red" />;
+  return null;
+};
 
 const tempat = (l: LoanRow) => (l.room_name ? `${l.room_name}${l.use_facilities ? ' + fasilitas' : ''}` : l.asset_names ?? '—');
 
@@ -30,9 +45,10 @@ export default function LoanList() {
   const canProcess = hasRole('Sarpras');
   const [status, setStatus] = useState('');
   const [q, setQ] = useState('');
+  const [late, setLate] = useState(false);
   const [sel, setSel] = useState<LoanRow | null>(null);
 
-  const { rows, loading, error, reload } = usePaged<LoanRow>(`/loans${qs({ status, q, per_page: 50 })}`);
+  const { rows, loading, error, reload } = usePaged<LoanRow>(`/loans${qs({ status, q, late: late ? '1' : '', per_page: 50 })}`);
 
   // pilih baris pertama otomatis
   useEffect(() => {
@@ -55,6 +71,9 @@ export default function LoanList() {
               <option key={s}>{s}</option>
             ))}
           </Select>
+          <label className="flex items-center gap-1.5 whitespace-nowrap text-sm text-ink/70">
+            <input type="checkbox" checked={late} onChange={(e) => setLate(e.target.checked)} /> Terlambat saja
+          </label>
         </>
       }
       rows={rows}
@@ -68,7 +87,7 @@ export default function LoanList() {
         { header: 'Pemohon', cell: (l) => l.borrower_name },
         { header: 'Ruangan/Aset', cell: (l) => tempat(l) },
         { header: 'Jadwal', cell: (l) => <span className="whitespace-nowrap font-mono text-[12.5px]">{jadwal(l)}</span> },
-        { header: 'Status', cell: (l) => <StatusBadge l={l} /> },
+        { header: 'Status', cell: (l) => <span className="inline-flex flex-wrap items-center gap-1"><StatusBadge l={l} /><TimelinessBadge l={l} /></span> },
       ]}
       panel={(l) => (
         <LoanPanel
@@ -124,7 +143,10 @@ function LoanPanel({ code, canProcess, onChanged }: { code: string; canProcess: 
               {d.borrower_org && ` · ${d.borrower_org}`}
             </p>
           </div>
-          <StatusBadge l={d} />
+          <span className="flex flex-col items-end gap-1">
+            <StatusBadge l={d} />
+            <TimelinessBadge l={d} />
+          </span>
         </div>
       </PanelSection>
 
@@ -135,6 +157,7 @@ function LoanPanel({ code, canProcess, onChanged }: { code: string; canProcess: 
             { label: 'Fasilitas', value: d.request_type === 'RUANGAN' ? (d.use_facilities ? 'Ya' : 'Tidak') : '—' },
             { label: 'Mulai', value: tanggalJam(d.start_at) },
             { label: 'Selesai', value: tanggalJam(d.end_at) },
+            ...(d.returned_at ? [{ label: 'Dikembalikan', value: tanggalJam(d.returned_at) }] : []),
             { label: 'Telepon', value: d.borrower_phone },
             { label: 'Email', value: <span className="break-all">{d.borrower_email}</span> },
           ]}

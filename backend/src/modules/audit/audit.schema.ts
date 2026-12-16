@@ -123,3 +123,42 @@ export const idParam = z.object({
 export type ListAuditLogsQuery = z.infer<
   typeof listAuditLogsQuerySchema
 >;
+
+/**
+ * Ekspor audit log (Excel) — hanya SuperAdmin.
+ * Rentang tanggal WAJIB dan dibatasi MAKS_HARI_EKSPOR hari agar satu ekspor tidak
+ * menyentuh jutaan baris. Data dipecah menjadi bagian (part) berisi PART_SIZE baris.
+ */
+export const EXPORT_MAX_DAYS = 31;
+export const EXPORT_PART_SIZE = 20000;
+
+const exportFilterShape = {
+  user_email: optionalFilter(150),
+  action_type: optionalFilter(50),
+  ip_address: optionalFilter(45),
+  date_from: z.string().trim().refine(isValidCalendarDate, 'Tanggal awal wajib dan berformat YYYY-MM-DD'),
+  date_to: z.string().trim().refine(isValidCalendarDate, 'Tanggal akhir wajib dan berformat YYYY-MM-DD'),
+};
+
+function checkRange(value: { date_from: string; date_to: string }, ctx: z.RefinementCtx) {
+  if (!isValidCalendarDate(value.date_from) || !isValidCalendarDate(value.date_to)) return;
+  const days = (Date.parse(value.date_to) - Date.parse(value.date_from)) / 86_400_000;
+  if (days < 0) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['date_to'], message: 'Tanggal akhir tidak boleh sebelum tanggal awal' });
+  } else if (days + 1 > EXPORT_MAX_DAYS) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['date_to'], message: `Rentang ekspor maksimal ${EXPORT_MAX_DAYS} hari` });
+  }
+}
+
+export const exportPlanQuerySchema = z.object(exportFilterShape).superRefine(checkRange);
+
+export const exportPartQuerySchema = z
+  .object({
+    ...exportFilterShape,
+    part: z.coerce.number().int().min(1).max(1000).default(1),
+    cursor: z.string().trim().max(120).optional(),
+  })
+  .superRefine(checkRange);
+
+export type ExportPlanQuery = z.infer<typeof exportPlanQuerySchema>;
+export type ExportPartQuery = z.infer<typeof exportPartQuerySchema>;

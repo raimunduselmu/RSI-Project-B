@@ -2,7 +2,7 @@
 // Data: GET /usage-reports?status=BERLANGSUNG · GET /usage-reports/:id (daftar aset) · POST /usage-reports/:id/finish
 // Sarpras/PHT/Admin melihat semua; pengurus lain hanya laporannya sendiri (diatur backend).
 import { useState } from 'react';
-import { Alert, Badge, Button, Card, Select } from '@/components/ui';
+import { Alert, Badge, Button, Card, Input, Select } from '@/components/ui';
 import { usePaged, qs } from '@/hooks/usePaged';
 import { api, ApiError } from '@/lib/api';
 import { tanggalJam } from '@/lib/format';
@@ -23,7 +23,7 @@ interface UsageItem {
   asset_code: string;
   asset_name: string;
 }
-type Condition = 'BAIK' | 'RUSAK_RINGAN' | 'RUSAK_BERAT';
+type Condition = 'BAIK' | 'RUSAK';
 
 /** Status di database tetap BERLANGSUNG; "Terjadwal" = waktu mulai belum tiba */
 const belumMulai = (u: UsageRow) => new Date(u.start_at).getTime() > Date.now();
@@ -37,6 +37,8 @@ export default function UsageActive({ refreshKey = 0 }: { refreshKey?: number })
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [extending, setExtending] = useState<UsageRow | null>(null);
+  const [newEnd, setNewEnd] = useState('');
 
   const pick = async (u: UsageRow) => {
     setError(null);
@@ -51,6 +53,24 @@ export default function UsageActive({ refreshKey = 0 }: { refreshKey?: number })
       } catch (e) {
         setError(e as ApiError);
       }
+    }
+  };
+
+  /** Perpanjang jam selesai; bentrok dengan jadwal lain ditolak server (ERR-LOAN-01) */
+  const extend = async () => {
+    if (!extending || !newEnd) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api.post(`/usage-reports/${extending.report_id}/extend`, { planned_end_at: new Date(newEnd).toISOString() });
+      setNotice(`Jam selesai "${extending.activity_name}" diperpanjang.`);
+      setExtending(null);
+      setNewEnd('');
+      list.reload();
+    } catch (e) {
+      setError(e as ApiError);
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -117,15 +137,37 @@ export default function UsageActive({ refreshKey = 0 }: { refreshKey?: number })
                       {belumMulai(u) ? (
                         <span className="text-xs text-ink/55">Bisa diselesaikan setelah mulai</span>
                       ) : (
-                        <Button size="sm" variant="secondary" onClick={() => pick(u)}>
-                          Selesai
-                        </Button>
+                        <span className="inline-flex gap-2">
+                          <Button size="sm" variant="secondary" onClick={() => { setError(null); setNotice(null); setOpen(null); setExtending(u); setNewEnd(''); }}>
+                            Perpanjang
+                          </Button>
+                          <Button size="sm" variant="secondary" onClick={() => { setExtending(null); pick(u); }}>
+                            Selesai
+                          </Button>
+                        </span>
                       )}
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
+          </div>
+        )}
+
+        {extending && (
+          <div className="space-y-3 rounded-xl border border-slate-900/[0.08] p-4">
+            <p className="font-medium text-ink">Perpanjang: {extending.activity_name}</p>
+            <p className="text-xs text-ink/55">Jam selesai sekarang: {tanggalJam(extending.planned_end_at)}. Jam baru harus lebih akhir dan tidak boleh bentrok dengan jadwal lain.</p>
+            {error && <Alert tone="error">{error.message}</Alert>}
+            <Input label="Jam selesai baru" type="datetime-local" value={newEnd} onChange={(e) => setNewEnd(e.target.value)} />
+            <div className="flex gap-2">
+              <Button loading={busy} onClick={extend} disabled={!newEnd}>
+                Simpan Perpanjangan
+              </Button>
+              <Button variant="ghost" onClick={() => setExtending(null)}>
+                Batal
+              </Button>
+            </div>
           </div>
         )}
 
@@ -144,7 +186,7 @@ export default function UsageActive({ refreshKey = 0 }: { refreshKey?: number })
                     <Select
                       value={cond[i.asset_id] ?? 'BAIK'}
                       onChange={(e) => setCond((c) => ({ ...c, [i.asset_id]: e.target.value as Condition }))}
-                      options={['BAIK', 'RUSAK_RINGAN', 'RUSAK_BERAT']}
+                      options={['BAIK', 'RUSAK']}
                     />
                   </div>
                 ))}

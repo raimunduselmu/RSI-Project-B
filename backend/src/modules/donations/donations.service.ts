@@ -16,6 +16,7 @@ import type {
   CreateDonationCorrectionInput,
   CreateDonationInput,
   CreateDonorInput,
+  UpdateDonorInput,
   ListDonationsQuery,
   ListDonorsQuery,
 } from './donations.schema.js';
@@ -70,6 +71,7 @@ export async function listDonors(
       OR phone LIKE @search ESCAPE N'\\'
       OR email LIKE @search ESCAPE N'\\'
     )
+    AND (is_active = 1 OR ${input.include_inactive ? '1' : '0'} = 1)
   `;
 
   const [count, rows] = await Promise.all([
@@ -87,6 +89,7 @@ export async function listDonors(
          phone,
          email,
          consent_public,
+         is_active,
          created_at
        FROM donors
        ${where}
@@ -329,6 +332,11 @@ export async function createDonation(
   const periodId = await activePeriodId();
   const donor = input.new_donor;
 
+  if (input.donor_id) {
+    const d = await query<{ is_active: boolean }>(`SELECT is_active FROM donors WHERE donor_id = @id`, { id: input.donor_id });
+    if (d[0] && !d[0].is_active) throw new AppError('ERR-DATA-03', 'Donatur ini sudah dinonaktifkan. Aktifkan kembali untuk mencatat donasi baru');
+  }
+
   const { output } = await callProcedure(
     'sp_record_donation',
     {
@@ -570,4 +578,42 @@ export async function createDonationCorrection(
     correction_id: output.correction_id,
     donation_id: donationId,
   };
+}
+
+// ==================================================
+// Edit & nonaktifkan donatur (soft delete)
+// ==================================================
+
+export async function updateDonor(id: number, input: UpdateDonorInput, user: AuthUser, ip?: string) {
+  const sets: string[] = [];
+  const params: Record<string, unknown> = { id };
+  if (input.donor_name !== undefined) { sets.push('donor_name = @name'); params.name = input.donor_name; }
+  if (input.phone !== undefined) { sets.push('phone = @phone'); params.phone = input.phone ?? null; }
+  if (input.email !== undefined) { sets.push('email = @email'); params.email = input.email ?? null; }
+  if (input.consent_public !== undefined) { sets.push('consent_public = @consent'); params.consent = input.consent_public; }
+  const rows = await withTransaction(user, ip, (tx) =>
+    query(
+      `UPDATE donors SET ${sets.join(', ')}
+       OUTPUT inserted.donor_id, inserted.donor_name, inserted.phone, inserted.email, inserted.consent_public, inserted.is_active, inserted.created_at
+       WHERE donor_id = @id`,
+      params,
+      tx,
+    ),
+  );
+  if (!rows[0]) throw new AppError('ERR-DATA-01', 'Donatur tidak ditemukan');
+  return rows[0];
+}
+
+export async function setDonorActive(id: number, active: boolean, user: AuthUser, ip?: string) {
+  const rows = await withTransaction(user, ip, (tx) =>
+    query(
+      `UPDATE donors SET is_active = @a
+       OUTPUT inserted.donor_id, inserted.donor_name, inserted.phone, inserted.email, inserted.consent_public, inserted.is_active, inserted.created_at
+       WHERE donor_id = @id`,
+      { a: active ? 1 : 0, id },
+      tx,
+    ),
+  );
+  if (!rows[0]) throw new AppError('ERR-DATA-01', 'Donatur tidak ditemukan');
+  return rows[0];
 }

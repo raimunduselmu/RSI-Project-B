@@ -20,6 +20,11 @@ export async function getTemplate(key: string): Promise<string> {
   return d?.value ?? '';
 }
 
+/** Parameter angka bawaan yang harus ada di Pengaturan (dibuat bila belum ada, tanpa menimpa yang sudah diubah). */
+export const NUMBER_DEFAULTS: Record<string, { value: string; desc: string }> = {
+  LOAN_LATE_TOLERANCE_MINUTES: { value: '120', desc: 'Toleransi keterlambatan pengembalian peminjaman (menit)' },
+};
+
 /** Pastikan baris templat bawaan ada di system_settings (tanpa menimpa yang sudah diubah). */
 export async function ensureTemplates() {
   // templat penugasan liturgi dibatalkan: buang baris yang sempat terbuat
@@ -28,6 +33,13 @@ export async function ensureTemplates() {
     await query(
       `IF NOT EXISTS (SELECT 1 FROM system_settings WHERE setting_key = @k)
          INSERT INTO system_settings (setting_key, setting_value, value_type, is_public, description) VALUES (@k, @v, N'TEMPLATE', 0, @d)`,
+      { k, v: d.value, d: d.desc },
+    ).catch(() => undefined);
+  }
+  for (const [k, d] of Object.entries(NUMBER_DEFAULTS)) {
+    await query(
+      `IF NOT EXISTS (SELECT 1 FROM system_settings WHERE setting_key = @k)
+         INSERT INTO system_settings (setting_key, setting_value, value_type, is_public, description) VALUES (@k, @v, N'NUMBER', 0, @d)`,
       { k, v: d.value, d: d.desc },
     ).catch(() => undefined);
   }

@@ -35,6 +35,111 @@ interface Donor {
   donor_id: number;
   donor_name: string;
 }
+interface DonorFull extends Donor {
+  phone: string | null;
+  email: string | null;
+  consent_public: boolean;
+  is_active: boolean;
+}
+
+/** Edit & nonaktifkan donatur (soft delete: riwayat donasi tetap utuh). Hanya Bendahara/Admin yang berhasil menyimpan. */
+function DonorManager({ onChanged }: { onChanged: () => void }) {
+  const list = usePaged<DonorFull>(`/donations/donors${qs({ include_inactive: '1', per_page: 100 })}`);
+  const [edit, setEdit] = useState<DonorFull | null>(null);
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
+  const [consent, setConsent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ApiError | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const pick = (d: DonorFull) => {
+    setEdit(d);
+    setName(d.donor_name);
+    setPhone(d.phone ?? '');
+    setEmail(d.email ?? '');
+    setConsent(!!d.consent_public);
+    setError(null);
+    setNotice(null);
+  };
+
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!edit) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api.patch(`/donations/donors/${edit.donor_id}`, { donor_name: name.trim(), phone: phone.trim(), email: email.trim(), consent_public: consent });
+      setNotice('Data donatur diperbarui.');
+      setEdit(null);
+      list.reload();
+      onChanged();
+    } catch (e2) {
+      setError(e2 as ApiError);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const toggle = async (d: DonorFull) => {
+    if (d.is_active && !window.confirm(`Nonaktifkan donatur "${d.donor_name}"? Riwayat donasinya tetap tersimpan.`)) return;
+    setError(null);
+    setNotice(null);
+    try {
+      await api.post(`/donations/donors/${d.donor_id}/${d.is_active ? 'deactivate' : 'activate'}`, {});
+      setNotice(d.is_active ? 'Donatur dinonaktifkan.' : 'Donatur diaktifkan kembali.');
+      list.reload();
+      onChanged();
+    } catch (e2) {
+      setError(e2 as ApiError);
+    }
+  };
+
+  return (
+    <Card title="Kelola Donatur">
+      {notice && <Alert tone="success">{notice}</Alert>}
+      {error && <Alert tone="error">{error.message}</Alert>}
+      {edit && (
+        <form className="mb-4 space-y-3 rounded-xl border border-slate-900/[0.08] p-4" onSubmit={save}>
+          <p className="font-medium text-ink">Ubah donatur</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Input label="Nama" required maxLength={150} value={name} onChange={(e) => setName(e.target.value)} />
+            <Input label="Telepon" value={phone} onChange={(e) => setPhone(e.target.value)} />
+            <Input label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+            <label className="flex items-center gap-2 text-sm text-ink/70">
+              <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /> Izinkan nama tampil di transparansi publik
+            </label>
+          </div>
+          <div className="flex gap-2">
+            <Button type="submit" loading={busy}>Simpan</Button>
+            <Button type="button" variant="ghost" onClick={() => setEdit(null)}>Batal</Button>
+          </div>
+        </form>
+      )}
+      {list.rows.length === 0 ? (
+        <p className="text-sm text-ink/55">Belum ada donatur.</p>
+      ) : (
+        <ul className="divide-y divide-slate-900/[0.06] text-sm">
+          {list.rows.map((d) => (
+            <li key={d.donor_id} className="flex items-center justify-between gap-3 py-2">
+              <span>
+                <span className="font-medium text-ink">{d.donor_name}</span>
+                {!d.is_active && <span className="ml-2"><Badge status="NONAKTIF" /></span>}
+                <span className="block text-xs text-ink/55">{[d.phone, d.email].filter(Boolean).join(' · ') || '—'}</span>
+              </span>
+              <span className="flex gap-2">
+                <Button size="sm" variant="secondary" onClick={() => pick(d)}>Ubah</Button>
+                <Button size="sm" variant="secondary" onClick={() => toggle(d)}>{d.is_active ? 'Nonaktifkan' : 'Aktifkan'}</Button>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
 interface Category {
   category_id: number;
   category_name: string;
@@ -308,6 +413,7 @@ export default function DonationPage() {
               )}
             </Card>
           )}
+          <DonorManager onChanged={donors.reload} />
           {corr && (
             <Card title={`Koreksi: ${corr.donation_type === 'BARANG' ? (corr.item_name ?? 'barang') : corr.donor_name} (${tanggal(corr.received_date)})`}>
               <form className="space-y-3" onSubmit={submitCorrection}>

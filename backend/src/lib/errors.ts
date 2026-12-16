@@ -30,6 +30,7 @@ export const ERR = {
   'ERR-CFG-01': { status: 409, message: 'Pengaturan belum lengkap. Hubungi Admin' },
   'ERR-FIN-01': { status: 409, message: 'Anggaran tidak mencukupi. Ajukan persetujuan PHT' },
   'ERR-USR-01': { status: 409, message: 'Minimal harus ada satu Admin aktif' },
+  'ERR-USR-03': { status: 409, message: 'Minimal harus ada satu SuperAdmin aktif' },
   'ERR-USR-02': { status: 409, message: 'Anda tidak dapat menonaktifkan akun sendiri' },
   'ERR-STK-01': { status: 409, message: 'Periode pemeriksaan sudah ditutup' },
   'ERR-STK-02': { status: 409, message: 'Masih ada periode pemeriksaan yang terbuka. Tutup dulu sebelum membuka yang baru' },

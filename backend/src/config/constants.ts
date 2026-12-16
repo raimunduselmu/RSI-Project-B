@@ -1,10 +1,10 @@
 // Nilai tetap dari FSD/TSD. Nilai yang bisa diubah Admin ada di tabel system_settings.
 
-export const ROLES = ['Admin', 'Sarpras', 'PHT', 'Liturgi', 'Bendahara', 'Pastor'] as const;
+export const ROLES = ['SuperAdmin', 'Admin', 'Sarpras', 'PHT', 'Liturgi', 'Bendahara', 'Pastor'] as const;
 export type RoleName = (typeof ROLES)[number];
 
 /** Semua role yang dianggap "pengurus" (TSD 3.2 keterangan Auth) */
-export const PENGURUS: RoleName[] = ['Admin', 'Sarpras', 'PHT', 'Liturgi', 'Bendahara', 'Pastor'];
+export const PENGURUS: RoleName[] = ['SuperAdmin', 'Admin', 'Sarpras', 'PHT', 'Liturgi', 'Bendahara', 'Pastor'];
 
 export const COOKIE_NAME = 'kmk_token';
 

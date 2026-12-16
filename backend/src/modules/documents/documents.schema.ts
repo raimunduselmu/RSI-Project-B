@@ -135,6 +135,9 @@ export const listDocumentsQuerySchema = z.object({
 
   classification: classificationSchema.optional(),
 
+  /** archived=1 → tampilkan dokumen yang diarsipkan (default: yang aktif) */
+  archived: z.enum(['1']).optional(),
+
   page: z.coerce
     .number()
     .int()
@@ -231,3 +234,15 @@ export type CreateDocumentInput = z.infer<
 export type DownloadDocumentQuery = z.infer<
   typeof downloadDocumentQuerySchema
 >;
+
+// Edit metadata dokumen (file & klasifikasi tidak diubah di sini; versi baru lewat POST /:id/versions)
+export const updateDocumentSchema = z
+  .object({
+    title: z.string().trim().min(1).max(150).optional(),
+    category_id: z.coerce.number().int().positive().optional(),
+    document_no: z.string().trim().max(100).nullable().optional(),
+    document_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Format tanggal YYYY-MM-DD').nullable().optional(),
+  })
+  .strict()
+  .refine((d) => Object.values(d).some((v) => v !== undefined), 'Tidak ada data yang diubah');
+export type UpdateDocumentInput = z.infer<typeof updateDocumentSchema>;

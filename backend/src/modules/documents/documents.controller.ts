@@ -208,3 +208,13 @@ export const download = asyncHandler(async (
     },
   );
 });
+
+/** PATCH /documents/:id — edit metadata */
+export const update = asyncHandler(async (req, res) =>
+  ok(res, await service.updateDocument(req.params.id, req.body, req.user!, req.ip), 'Dokumen diperbarui'));
+
+/** POST /documents/:id/archive | /restore — soft delete */
+export const archive = asyncHandler(async (req, res) =>
+  ok(res, await service.setDocumentArchived(req.params.id, true, req.user!, req.ip), 'Dokumen diarsipkan'));
+export const restore = asyncHandler(async (req, res) =>
+  ok(res, await service.setDocumentArchived(req.params.id, false, req.user!, req.ip), 'Dokumen dipulihkan'));

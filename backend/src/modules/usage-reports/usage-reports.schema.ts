@@ -2,7 +2,7 @@
 import { z } from 'zod';
 import { PHONE_REGEX } from '../../lib/phone.js';
 
-export const CONDITIONS = ['BAIK', 'RUSAK_RINGAN', 'RUSAK_BERAT'] as const;
+export const CONDITIONS = ['BAIK', 'RUSAK'] as const;
 
 const phone = z
   .string()
@@ -53,3 +53,6 @@ export const finishUsageSchema = z.object({
 export type ListUsageQuery = z.infer<typeof listUsageQuery>;
 export type CreateUsageInput = z.infer<typeof createUsageSchema>;
 export type FinishUsageInput = z.infer<typeof finishUsageSchema>;
+
+export const extendUsageSchema = z.object({ planned_end_at: z.coerce.date() });
+export type ExtendUsageInput = z.infer<typeof extendUsageSchema>;

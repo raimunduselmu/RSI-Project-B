@@ -20,6 +20,7 @@ const EMPTY = {
   donor_name: '',
   acquired_date: today(),
   acquisition_value: '',
+  quantity: '1',
   description: '',
   status: '',
 };
@@ -29,7 +30,7 @@ export default function AssetForm() {
   const { id } = useParams();
   const isEdit = !!id;
 
-  const { data: categories } = useFetch<Category[]>('/asset-categories');
+  const { data: categories } = useFetch<Category[]>(isEdit ? '/asset-categories?all=1' : '/asset-categories');
   const { data: current, error: loadError } = useFetch<AssetFull>(isEdit ? `/assets/${id}` : null);
 
   const [f, setF] = useState(EMPTY);
@@ -53,6 +54,7 @@ export default function AssetForm() {
       donor_name: current.donor_name ?? '',
       acquired_date: current.acquired_date ? String(current.acquired_date).slice(0, 10) : today(),
       acquisition_value: current.acquisition_value != null ? String(current.acquisition_value) : '',
+      quantity: '1',
       description: current.description ?? '',
       status: current.status,
     });
@@ -81,11 +83,12 @@ export default function AssetForm() {
     fd.append('is_lendable', String(f.is_lendable));
     fd.append('donor_name', f.source_type === 'KAS' ? '' : f.donor_name);
     fd.append('acquisition_value', f.acquisition_value.replace(/\D/g, ''));
+    if (!isEdit) fd.append('quantity', f.quantity || '1');
     if (isEdit && f.status && ['TERSEDIA', 'PEMELIHARAAN', 'HILANG', 'NONAKTIF'].includes(f.status) && f.status !== current?.status) fd.append('status', f.status);
     if (photo) fd.append('photo', photo);
     try {
       const saved = isEdit ? await api.patch<AssetFull>(`/assets/${id}`, fd) : await api.post<AssetFull>('/assets', fd);
-      nav(`/assets/${saved.asset_code}`, { replace: true });
+      nav(!isEdit && Number(f.quantity) > 1 ? '/assets' : `/assets/${saved.asset_code}`, { replace: true });
     } catch (e) {
       setError(e as ApiError);
     } finally {
@@ -125,6 +128,9 @@ export default function AssetForm() {
       {loadError && <Alert tone="error">{loadError.message}</Alert>}
       {error && !error.details && <Alert tone="error">{error.message}</Alert>}
       <Input no={1} label="Nama Aset" required maxLength={150} value={f.asset_name} onChange={(e) => set('asset_name', e.target.value)} error={err('asset_name')} />
+      {!isEdit && (
+        <Input label="Jumlah" type="number" min={1} max={50} hint="Jumlah unit identik; tiap unit mendapat kode unik sendiri" value={f.quantity} onChange={(e) => set('quantity', e.target.value)} error={err('quantity')} />
+      )}
       <FormGrid>
         <Select no={2} label="Kategori" required hint="Menentukan prefix kode unik" value={f.category_id} onChange={(e) => set('category_id', e.target.value)} error={err('category_id')}>
           {categories?.map((c) => (
@@ -134,7 +140,7 @@ export default function AssetForm() {
           ))}
         </Select>
         <Input no={3} label="Lokasi Saat Ini" required maxLength={100} value={f.location_text} onChange={(e) => set('location_text', e.target.value)} error={err('location_text')} />
-        <Select no={4} label="Kondisi" required value={f.asset_condition} onChange={(e) => set('asset_condition', e.target.value)} options={['BAIK', 'RUSAK_RINGAN', 'RUSAK_BERAT']} />
+        <Select no={4} label="Kondisi" required value={f.asset_condition} onChange={(e) => set('asset_condition', e.target.value)} options={['BAIK', 'RUSAK']} />
         <div className="space-y-1.5">
           <p className="field-label">Dapat Dipinjam</p>
           <div className="flex h-[42px] items-center">

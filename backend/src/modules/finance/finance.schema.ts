@@ -31,6 +31,17 @@ export const createCashSchema = z.object({
   request_approval: z.preprocess(emptyToUndef, bool.optional()),
 });
 
+/** Edit kas keluar yang masih MENUNGGU_PERSETUJUAN (hanya pengaju) */
+export const updateCashSchema = z
+  .object({
+    amount: amount.optional(),
+    category: z.string().trim().min(2).max(100).optional(),
+    transaction_date: ymdStr.optional(),
+    description: z.string().trim().max(1000).optional(),
+  })
+  .refine((d) => Object.values(d).some((v) => v !== undefined), { message: 'Tidak ada data yang diubah' });
+export type UpdateCashInput = z.infer<typeof updateCashSchema>;
+
 export const rejectCashSchema = z.object({ reason: z.string().trim().min(3, 'Alasan wajib diisi').max(255) });
 
 export const listBudgetQuery = z.object({ period_id: z.coerce.number().int().positive().optional() });

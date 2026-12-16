@@ -13,4 +13,4 @@ export const BENDAHARA_KEYS = ['QRIS_IMAGE', 'KAS_MONTHLY_RATE', 'FACILITY_RATE'
 export const TEMPLATE_PLACEHOLDERS = ['nama', 'bulan', 'kode', 'total', 'tanggal'] as const;
 
 /** Nominal yang boleh 0 (0 = gratis). Nominal lain wajib > 0 (ERR-VAL-08) */
-export const ZERO_ALLOWED = ['FACILITY_RATE'];
+export const ZERO_ALLOWED = ['FACILITY_RATE', 'LOAN_LATE_TOLERANCE_MINUTES'];

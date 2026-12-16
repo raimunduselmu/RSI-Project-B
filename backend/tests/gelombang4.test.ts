@@ -92,7 +92,7 @@ describe('Pemeriksaan fisik (FSD-2.17)', () => {
   it('aset tidak ditemukan wajib diberi catatan', () => {
     expect(checkItemSchema.safeParse({ found: false }).success).toBe(false);
     expect(checkItemSchema.safeParse({ found: false, note: 'Tidak ada di gudang' }).success).toBe(true);
-    expect(checkItemSchema.safeParse({ found: true, actual_condition: 'RUSAK_RINGAN' }).success).toBe(true);
+    expect(checkItemSchema.safeParse({ found: true, actual_condition: 'RUSAK' }).success).toBe(true);
   });
   it('nama periode wajib', () => {
     expect(openStocktakeSchema.safeParse({ period_name: '' }).success).toBe(false);

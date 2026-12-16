@@ -145,3 +145,22 @@ export type UpdateTemplateInput =
 
 export type NotificationLogsQuery =
   z.infer<typeof notificationLogsQuerySchema>;
+
+// Edit pengumuman TERJADWAL (perluasan): semua isian opsional, minimal satu berubah.
+export const updateAnnouncementSchema = z.object({
+  title: z.string().trim().min(1).max(150).optional(),
+  message: z.string().trim().min(1).max(1000).optional(),
+  channels: channelsSchema.optional(),
+  target_group: z.enum(['PENGURUS', 'SEMUA_UMAT', 'MAHASISWA']).optional(),
+  publish_at: localDateTime.optional(),
+}).strict().refine((d) => Object.values(d).some((v) => v !== undefined), 'Tidak ada data yang diubah');
+
+
+export const manageAnnouncementsQuerySchema = z.object({
+  status: z.enum(['TERJADWAL', 'DIPROSES', 'TERBIT', 'GAGAL', 'DIBATALKAN']).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  per_page: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+export type UpdateAnnouncementInput = z.infer<typeof updateAnnouncementSchema>;
+export type ManageAnnouncementsQuery = z.infer<typeof manageAnnouncementsQuerySchema>;

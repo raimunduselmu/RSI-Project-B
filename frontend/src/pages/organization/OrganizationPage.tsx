@@ -37,6 +37,7 @@ interface Position {
   division_id: number;
   position_name: string;
   is_leader: boolean;
+  is_active?: boolean;
   role_name: string | null;
   role_inherited?: boolean;
   officers: OfficerAssignment[];
@@ -46,6 +47,7 @@ interface Division {
   division_id: number;
   division_name: string;
   description: string | null;
+  is_active?: boolean;
   role_name: string | null;
   positions: Position[];
 }
@@ -136,7 +138,7 @@ export default function OrganizationPage() {
   /** mode membuat periode baru (setelah periode lama diarsipkan) */
   const [creating, setCreating] = useState(false);
   /** pengurus yang sedang diubah keterangan masa jabatannya */
-  const [editingOfficer, setEditingOfficer] = useState<{ id: string; end: string } | null>(null);
+  const [editingOfficer, setEditingOfficer] = useState<{ id: string; end: string; account: string } | null>(null);
 
   // DISEMBUNYIKAN: nama & deskripsi divisi diketik manual (kini nama divisi = pilihan dropdown)
   const [divisionRole, setDivisionRole] = useState('');
@@ -202,7 +204,7 @@ export default function OrganizationPage() {
     }
 
     const [divisionResult, officerResult] = await Promise.all([
-      api.get<DivisionResponse>(`/divisions?period_id=${periodId}`),
+      api.get<DivisionResponse>(`/divisions?period_id=${periodId}&include_inactive=1`),
       api.get<OfficerAssignment[]>(
         `/officers?period_id=${periodId}&active=1`,
       ),
@@ -256,7 +258,7 @@ export default function OrganizationPage() {
     const load = async () => {
       try {
         const [divisionResult, officerResult] = await Promise.all([
-          api.get<DivisionResponse>(`/divisions?period_id=${selectedPeriodId}`),
+          api.get<DivisionResponse>(`/divisions?period_id=${selectedPeriodId}&include_inactive=1`),
           api.get<OfficerAssignment[]>(
             `/officers?period_id=${selectedPeriodId}&active=1`,
           ),
@@ -421,6 +423,31 @@ export default function OrganizationPage() {
     }, 'Divisi berhasil diperbarui.');
   }
 
+  /** Soft delete divisi: ditolak server bila masih ada pengurus aktif */
+  async function toggleDivision(division: Division) {
+    const active = division.is_active !== false;
+    if (active && !window.confirm(`Nonaktifkan divisi ${division.division_name}? Data tetap tersimpan dan bisa diaktifkan lagi.`)) return;
+    await runAction(async () => {
+      await api.post(`/divisions/${division.division_id}/${active ? 'deactivate' : 'activate'}`, {});
+    }, active ? 'Divisi dinonaktifkan.' : 'Divisi diaktifkan kembali.');
+  }
+
+  async function renamePosition(position: Position) {
+    const name = window.prompt('Nama jabatan:', position.position_name);
+    if (name === null || !name.trim()) return;
+    await runAction(async () => {
+      await api.patch(`/positions/${position.position_id}`, { position_name: name.trim() });
+    }, 'Jabatan berhasil diperbarui.');
+  }
+
+  async function togglePosition(position: Position) {
+    const active = position.is_active !== false;
+    if (active && !window.confirm(`Nonaktifkan jabatan ${position.position_name}? Data tetap tersimpan dan bisa diaktifkan lagi.`)) return;
+    await runAction(async () => {
+      await api.post(`/positions/${position.position_id}/${active ? 'deactivate' : 'activate'}`, {});
+    }, active ? 'Jabatan dinonaktifkan.' : 'Jabatan diaktifkan kembali.');
+  }
+
   async function createPosition(
     event: FormEvent<HTMLFormElement>,
     division: Division,
@@ -499,7 +526,10 @@ export default function OrganizationPage() {
     )) return;
 
     await runAction(async () => {
-      await api.patch(`/officers/${officer.officer_id}`, { end_date: end || null });
+      await api.patch(`/officers/${officer.officer_id}`, {
+        end_date: end || null,
+        ...(editingOfficer.account ? { user_id: editingOfficer.account } : {}),
+      });
       setEditingOfficer(null);
     }, end ? 'Keterangan masa jabatan disimpan.' : 'Tanggal selesai dikosongkan.');
   }
@@ -749,6 +779,9 @@ export default function OrganizationPage() {
                       <div>
                         <h3 className="font-semibold text-stone-800">
                           {division.division_name}
+                          {division.is_active === false && (
+                            <span className="ml-2 rounded bg-stone-200 px-2 py-1 text-xs font-normal text-stone-600">Nonaktif</span>
+                          )}
                         </h3>
                         <p className="text-xs text-stone-500">
                           {division.description || 'Tidak ada deskripsi'}
@@ -756,14 +789,24 @@ export default function OrganizationPage() {
                       </div>
 
                       {isEditable && (
-                        <button
-                          type="button"
-                          className={secondaryButtonClass}
-                          onClick={() => void updateDivision(division)}
-                          disabled={saving}
-                        >
-                          Ubah divisi
-                        </button>
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            className={secondaryButtonClass}
+                            onClick={() => void updateDivision(division)}
+                            disabled={saving}
+                          >
+                            Ubah divisi
+                          </button>
+                          <button
+                            type="button"
+                            className={secondaryButtonClass}
+                            onClick={() => void toggleDivision(division)}
+                            disabled={saving}
+                          >
+                            {division.is_active === false ? 'Aktifkan' : 'Nonaktifkan'}
+                          </button>
+                        </div>
                       )}
                     </div>
 
@@ -786,8 +829,21 @@ export default function OrganizationPage() {
                                       {leaderLabel(division)}
                                     </span>
                                   )}
+                                  {position.is_active === false && (
+                                    <span className="ml-2 rounded bg-stone-200 px-2 py-1 text-xs font-normal text-stone-600">Nonaktif</span>
+                                  )}
                                 </p>
                               </div>
+                              {isEditable && (
+                                <div className="flex gap-3">
+                                  <button type="button" className="text-xs font-medium text-ember-700 hover:underline" onClick={() => void renamePosition(position)} disabled={saving}>
+                                    Ubah nama
+                                  </button>
+                                  <button type="button" className="text-xs font-medium text-ember-700 hover:underline" onClick={() => void togglePosition(position)} disabled={saving}>
+                                    {position.is_active === false ? 'Aktifkan' : 'Nonaktifkan'}
+                                  </button>
+                                </div>
+                              )}
                             </div>
 
                             {assigned.length > 0 ? (
@@ -806,6 +862,7 @@ export default function OrganizationPage() {
                                         {officer.end_date
                                           ? ` · Selesai: ${dateValue(officer.end_date)}`
                                           : ' · Aktif'}
+                                        {` · Akun: ${officer.username ?? 'belum tertaut'}`}
                                       </p>
                                     </div>
 
@@ -813,7 +870,7 @@ export default function OrganizationPage() {
                                       <button
                                         type="button"
                                         className="text-xs font-medium text-ember-700 hover:underline"
-                                        onClick={() => setEditingOfficer({ id: officer.officer_id, end: officer.end_date ? dateValue(officer.end_date) : '' })}
+                                        onClick={() => setEditingOfficer({ id: officer.officer_id, end: officer.end_date ? dateValue(officer.end_date) : '', account: '' })}
                                         disabled={saving}
                                       >
                                         Edit keterangan
@@ -828,9 +885,24 @@ export default function OrganizationPage() {
                                             className={inputClass}
                                             value={editingOfficer.end}
                                             min={dateValue(officer.start_date)}
-                                            onChange={(event) => setEditingOfficer({ id: officer.officer_id, end: event.target.value })}
+                                            onChange={(event) => setEditingOfficer({ ...editingOfficer, end: event.target.value })}
                                           />
                                         </div>
+                                        {!officer.username && accounts.length > 0 && (
+                                          <div>
+                                            <label className="mb-1 block text-xs font-medium text-stone-700">Akun login (belum tertaut)</label>
+                                            <select
+                                              className={inputClass}
+                                              value={editingOfficer.account}
+                                              onChange={(event) => setEditingOfficer({ ...editingOfficer, account: event.target.value })}
+                                            >
+                                              <option value="">Pilih akun login</option>
+                                              {accounts.map((a) => (
+                                                <option key={a.user_id} value={a.user_id}>{a.full_name} ({a.username})</option>
+                                              ))}
+                                            </select>
+                                          </div>
+                                        )}
                                         <button type="button" className={buttonClass} disabled={saving} onClick={() => void saveOfficerEnd(officer)}>
                                           Simpan
                                         </button>

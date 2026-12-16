@@ -246,24 +246,24 @@ export async function copyStructure(targetId: number, fromId: number, user: Auth
 }
 
 /* ---------------- Divisi & Jabatan ---------------- */
-export async function listDivisions(periodId?: number) {
+export async function listDivisions(periodId?: number, includeInactive = false) {
   const pid = periodId ?? (await activePeriod())?.period_id;
   if (!pid) return { period: null, divisions: [] };
   const period = await getPeriodRow(pid);
   const today = todayWib();
 
   const divisions = await query<Record<string, unknown> & { division_id: number }>(
-    `SELECT dv.division_id, dv.division_name, dv.description, r.role_name
+    `SELECT dv.division_id, dv.division_name, dv.description, r.role_name, dv.is_active
      FROM divisions dv LEFT JOIN roles r ON r.role_id = dv.role_id
-     WHERE dv.period_id = @pid ORDER BY dv.division_id`,
-    { pid },
+     WHERE dv.period_id = @pid AND (dv.is_active = 1 OR @inc = 1) ORDER BY dv.division_id`,
+    { pid, inc: includeInactive ? 1 : 0 },
   );
   const positions = await query<Record<string, unknown> & { position_id: number; division_id: number }>(
-    `SELECT ps.position_id, ps.division_id, ps.position_name, ps.is_leader, r.role_name AS own_role, rd.role_name AS division_role
+    `SELECT ps.position_id, ps.division_id, ps.position_name, ps.is_leader, ps.is_active, r.role_name AS own_role, rd.role_name AS division_role
      FROM positions ps JOIN divisions dv ON dv.division_id = ps.division_id
      LEFT JOIN roles r ON r.role_id = ps.role_id LEFT JOIN roles rd ON rd.role_id = dv.role_id
-     WHERE dv.period_id = @pid ORDER BY ps.is_leader DESC, ps.position_id`,
-    { pid },
+     WHERE dv.period_id = @pid AND (ps.is_active = 1 OR @inc = 1) AND (dv.is_active = 1 OR @inc = 1) ORDER BY ps.is_leader DESC, ps.position_id`,
+    { pid, inc: includeInactive ? 1 : 0 },
   );
   const officers = await query<Record<string, unknown> & { position_id: number }>(
     `SELECT o.officer_id, o.position_id, m.full_name, u.username, o.start_date, o.end_date
@@ -336,6 +336,70 @@ export async function updateDivision(id: number, input: UpdateDivisionInput, use
     throw e;
   }
   return listDivisions(d.period_id);
+}
+
+/** Jabatan dengan pengurus aktif tidak boleh dinonaktifkan: akhiri jabatan pengurusnya dulu. */
+async function activeOfficerCount(where: 'position' | 'division', id: number) {
+  const col = where === 'position' ? 'ps.position_id' : 'ps.division_id';
+  const [r] = await query<{ n: number }>(
+    `SELECT COUNT(*) AS n FROM officers o JOIN positions ps ON ps.position_id = o.position_id
+     WHERE ${col} = @id AND (o.end_date IS NULL OR o.end_date >= @today)`,
+    { id, today: todayWib() },
+  );
+  return r.n;
+}
+
+async function getPositionRow(id: number) {
+  const rows = await query<{ position_id: number; division_id: number; period_id: number; status: string; is_leader: boolean; is_active: boolean }>(
+    `SELECT ps.position_id, ps.division_id, dv.period_id, p.status, ps.is_leader, ps.is_active
+     FROM positions ps JOIN divisions dv ON dv.division_id = ps.division_id JOIN periods p ON p.period_id = dv.period_id WHERE ps.position_id = @id`,
+    { id },
+  );
+  if (!rows[0]) throw new AppError('ERR-DATA-01', 'Jabatan tidak ditemukan');
+  return rows[0];
+}
+
+/** Ubah nama / status pimpinan jabatan (periode ARSIP read-only). */
+export async function updatePosition(id: number, input: { position_name?: string; is_leader?: boolean }, user: AuthUser, ip?: string) {
+  const ps = await getPositionRow(id);
+  assertNotArchived(ps);
+  if (input.is_leader && !ps.is_leader) {
+    const leader = await query(`SELECT 1 AS x FROM positions WHERE division_id = @d AND is_leader = 1 AND position_id <> @id AND is_active = 1`, { d: ps.division_id, id });
+    if (leader.length) throw new AppError('ERR-DATA-02', 'Divisi ini sudah memiliki jabatan pimpinan');
+  }
+  const sets: string[] = [];
+  const params: Record<string, unknown> = { id };
+  if (input.position_name !== undefined) { sets.push('position_name = @name'); params.name = input.position_name; }
+  if (input.is_leader !== undefined) { sets.push('is_leader = @leader'); params.leader = input.is_leader; }
+  try {
+    await withTransaction(user, ip, (tx) => query(`UPDATE positions SET ${sets.join(', ')} WHERE position_id = @id`, params, tx));
+  } catch (e) {
+    if (isUniqueViolation(e)) throw new AppError('ERR-DATA-02', 'Nama jabatan sudah ada pada divisi ini');
+    throw e;
+  }
+  return listDivisions(ps.period_id, true);
+}
+
+/** Nonaktifkan / aktifkan jabatan (soft delete, riwayat pengurus tetap utuh). */
+export async function setPositionActive(id: number, active: boolean, user: AuthUser, ip?: string) {
+  const ps = await getPositionRow(id);
+  assertNotArchived(ps);
+  if (!active && (await activeOfficerCount('position', id)) > 0) {
+    throw new AppError('ERR-DATA-03', 'Jabatan masih dipegang pengurus aktif. Akhiri jabatan pengurusnya terlebih dahulu');
+  }
+  await withTransaction(user, ip, (tx) => query(`UPDATE positions SET is_active = @a WHERE position_id = @id`, { a: active ? 1 : 0, id }, tx));
+  return listDivisions(ps.period_id, true);
+}
+
+/** Nonaktifkan / aktifkan divisi. Divisi tidak boleh dinonaktifkan bila masih ada pengurus aktif di dalamnya. */
+export async function setDivisionActive(id: number, active: boolean, user: AuthUser, ip?: string) {
+  const d = await getDivisionRow(id);
+  assertNotArchived(d);
+  if (!active && (await activeOfficerCount('division', id)) > 0) {
+    throw new AppError('ERR-DATA-03', 'Divisi masih memiliki pengurus aktif. Akhiri jabatan mereka terlebih dahulu');
+  }
+  await withTransaction(user, ip, (tx) => query(`UPDATE divisions SET is_active = @a WHERE division_id = @id`, { a: active ? 1 : 0, id }, tx));
+  return listDivisions(d.period_id, true);
 }
 
 export async function createPosition(divisionId: number, input: CreatePositionInput, user: AuthUser, ip?: string) {
@@ -411,6 +475,12 @@ export async function createOfficer(input: CreateOfficerInput, user: AuthUser, i
     );
     if (!pos[0]) throw new AppError('ERR-DATA-01', 'Jabatan tidak ditemukan');
     assertNotArchived(pos[0]);
+    const act = await query<{ ok: number }>(
+      `SELECT CAST(ps.is_active & dv.is_active AS INT) AS ok FROM positions ps JOIN divisions dv ON dv.division_id = ps.division_id WHERE ps.position_id = @id`,
+      { id: input.position_id },
+      tx,
+    );
+    if (!act[0]?.ok) throw new AppError('ERR-DATA-03', 'Jabatan/divisi ini sudah dinonaktifkan. Aktifkan kembali untuk menetapkan pengurus');
 
     const mem = await query<{ member_id: string; user_id: string | null }>(
       `SELECT member_id, user_id FROM members WHERE member_id = @id AND is_deleted = 0`, { id: input.member_id }, tx,

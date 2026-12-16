@@ -29,8 +29,7 @@ const STATUS_TONE: Record<string, Tone> = {
   PEMELIHARAAN: 'amber',
   HILANG: 'red',
   BAIK: 'green',
-  RUSAK_RINGAN: 'amber',
-  RUSAK_BERAT: 'red',
+  RUSAK: 'red',
   // keumatan
   AKTIF: 'green',
   NONAKTIF: 'slate',

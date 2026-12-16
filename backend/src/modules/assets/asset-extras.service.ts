@@ -4,7 +4,7 @@ import { AppError } from '../../lib/AppError.js';
 import { findAsset, writeAudit } from '../../lib/assetRef.js';
 import { buildLabelsPdf } from '../../lib/pdf.js';
 import { query } from '../../lib/sql.js';
-import { archiveFile, removeFile } from '../../lib/storage.js';
+import { removeFile } from '../../lib/storage.js';
 import type { AuthUser } from '../../types/express.js';
 import type { LabelInput, UploadDocumentInput } from './assets.schema.js';
 
@@ -46,7 +46,7 @@ export async function listDocuments(assetKey: string) {
   return query(
     `SELECT d.document_id, d.asset_id, d.doc_type, d.doc_title, d.file_size_kb, d.mime_type, d.uploaded_at, u.full_name AS uploaded_by_name
      FROM asset_documents d LEFT JOIN users u ON u.user_id = d.uploaded_by
-     WHERE d.asset_id = @a ORDER BY d.uploaded_at DESC`,
+     WHERE d.asset_id = @a AND d.is_archived = 0 ORDER BY d.uploaded_at DESC`,
     { a: a.asset_id },
   );
 }
@@ -73,7 +73,7 @@ export async function addDocument(assetKey: string, input: UploadDocumentInput, 
 async function getDocument(assetKey: string, docId: string) {
   const a = await findAsset(assetKey);
   const [d] = await query<{ document_id: string; doc_title: string; file_path: string; mime_type: string; doc_type: string }>(
-    `SELECT document_id, doc_title, file_path, mime_type, doc_type FROM asset_documents WHERE document_id = @d AND asset_id = @a`,
+    `SELECT document_id, doc_title, file_path, mime_type, doc_type FROM asset_documents WHERE document_id = @d AND asset_id = @a AND is_archived = 0`,
     { d: docId, a: a.asset_id },
   );
   if (!d) throw new AppError('ERR-DATA-01', 'Dokumen tidak ditemukan');
@@ -88,10 +88,22 @@ export async function documentFile(assetKey: string, docId: string) {
   return { path: d.file_path, mime: d.mime_type, filename: `${d.asset_code}_${safeTitle}.${ext}` };
 }
 
-/** AF-2: hapus record, file dipindahkan dari penyimpanan aktif (BR-39 dicatat) */
+/** AF-2 (soft delete): dokumen diarsipkan, record dan file tetap ada sehingga bisa dipulihkan lewat database */
 export async function deleteDocument(assetKey: string, docId: string, user: AuthUser, ip?: string) {
   const d = await getDocument(assetKey, docId);
-  await query(`DELETE FROM asset_documents WHERE document_id = @d`, { d: docId });
-  await archiveFile(d.file_path);
+  await query(`UPDATE asset_documents SET is_archived = 1 WHERE document_id = @d`, { d: docId });
   await writeAudit({ userId: user.id, username: user.username, action: 'DOCUMENT_DELETED', resourceType: 'asset_documents', resourceId: docId, detail: { asset_code: d.asset_code, doc_title: d.doc_title, doc_type: d.doc_type }, ip });
+}
+
+/** Edit judul / jenis dokumen aset */
+export async function updateDocumentMeta(assetKey: string, docId: string, input: { doc_title?: string; doc_type?: string }, user: AuthUser, ip?: string) {
+  const d = await getDocument(assetKey, docId);
+  const sets: string[] = [];
+  const params: Record<string, unknown> = { d: docId };
+  if (input.doc_title !== undefined) { sets.push('doc_title = @title'); params.title = input.doc_title; }
+  if (input.doc_type !== undefined) { sets.push('doc_type = @type'); params.type = input.doc_type; }
+  await query(`UPDATE asset_documents SET ${sets.join(', ')} WHERE document_id = @d`, params);
+  await writeAudit({ userId: user.id, username: user.username, action: 'DOCUMENT_UPDATED', resourceType: 'asset_documents', resourceId: docId, detail: { asset_code: d.asset_code, fields: Object.keys(input) }, ip });
+  const [doc] = await query(`SELECT document_id, asset_id, doc_type, doc_title, file_size_kb, mime_type, uploaded_at FROM asset_documents WHERE document_id = @d`, { d: docId });
+  return doc;
 }

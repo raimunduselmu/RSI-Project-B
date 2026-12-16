@@ -44,7 +44,7 @@ export default function AssetList() {
     return () => clearTimeout(timeout);
   }, [q]);
 
-  const { data: categories } = useFetch<Category[]>('/asset-categories');
+  const { data: categories } = useFetch<Category[]>('/asset-categories?all=1');
 
   const params = { q: search, category_id: category, status, page, per_page: PER_PAGE };
 

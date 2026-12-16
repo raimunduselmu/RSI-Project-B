@@ -16,6 +16,7 @@ import {
   listDivisionQuery,
   listOfficerQuery,
   updateDivisionSchema,
+  updatePositionSchema,
   updateOfficerSchema,
   updatePeriodSchema,
   uuidParam,
@@ -39,6 +40,12 @@ organizationRoutes.get('/divisions', ...authed, validate(listDivisionQuery, 'que
 organizationRoutes.post('/divisions', ...manage, validate(createDivisionSchema), c.postDivisions); // FSD-2.25
 organizationRoutes.patch('/divisions/:id', ...manage, intId, validate(updateDivisionSchema), c.updateDivisionsById); // FSD-2.25
 organizationRoutes.post('/divisions/:id/positions', ...manage, intId, validate(createPositionSchema), c.postDivisionsByIdPositions); // FSD-2.25
+
+organizationRoutes.post('/divisions/:id/deactivate', ...manage, intId, c.postDivisionsByIdDeactivate); // soft delete
+organizationRoutes.post('/divisions/:id/activate', ...manage, intId, c.postDivisionsByIdActivate);
+organizationRoutes.patch('/positions/:id', ...manage, intId, validate(updatePositionSchema), c.updatePositionsById); // edit jabatan
+organizationRoutes.post('/positions/:id/deactivate', ...manage, intId, c.postPositionsByIdDeactivate); // soft delete
+organizationRoutes.post('/positions/:id/activate', ...manage, intId, c.postPositionsByIdActivate);
 
 organizationRoutes.get('/officers', ...authed, validate(listOfficerQuery, 'query'), c.getOfficers); // FSD-2.25
 organizationRoutes.get('/officers/:id', ...authed, uuid, c.getOfficersById); // FSD-2.25

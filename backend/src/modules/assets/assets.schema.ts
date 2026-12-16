@@ -6,7 +6,7 @@ const emptyToNull = (v: unknown) => (v === '' ? null : v);
 const boolish = z.preprocess((v) => (v === 'true' ? true : v === 'false' ? false : v), z.boolean());
 const optText = (max: number) => z.preprocess(emptyToNull, z.string().trim().max(max).nullable().optional());
 
-export const ASSET_CONDITIONS = ['BAIK', 'RUSAK_RINGAN', 'RUSAK_BERAT'] as const;
+export const ASSET_CONDITIONS = ['BAIK', 'RUSAK'] as const;
 export const ASSET_STATUSES = ['TERSEDIA', 'DIPINJAM', 'DIGUNAKAN', 'PEMELIHARAAN', 'HILANG', 'NONAKTIF'] as const;
 /** Status yang boleh diubah manual; DIPINJAM/DIGUNAKAN hanya lewat proses peminjaman/pemakaian */
 export const MANUAL_STATUSES = ['TERSEDIA', 'PEMELIHARAAN', 'HILANG', 'NONAKTIF'] as const;
@@ -30,7 +30,12 @@ const base = z.object({
 const notFuture = (d?: string) => !d || d <= new Date().toISOString().slice(0, 10);
 
 export const createAssetSchema = base
-  .extend({ asset_condition: z.enum(ASSET_CONDITIONS).default('BAIK'), is_lendable: boolish.default(true) })
+  .extend({
+    asset_condition: z.enum(ASSET_CONDITIONS).default('BAIK'),
+    is_lendable: boolish.default(true),
+    /** jumlah unit identik yang didaftarkan sekaligus (tiap unit mendapat kode unik sendiri) */
+    quantity: z.coerce.number().int().min(1, 'Jumlah minimal 1').max(50, 'Jumlah maksimal 50 per sekali daftar').default(1),
+  })
   .refine((d) => d.source_type === 'KAS' || !!d.donor_name, { path: ['donor_name'], message: 'Wajib diisi bila sumber DONASI/HIBAH' })
   .refine((d) => notFuture(d.acquired_date), { path: ['acquired_date'], message: 'Tanggal perolehan tidak boleh di masa depan' });
 
@@ -74,3 +79,7 @@ export const documentParam = z.object({ id: z.string().trim().min(3).max(50), do
 
 export type LabelInput = z.infer<typeof labelSchema>;
 export type UploadDocumentInput = z.infer<typeof uploadDocumentSchema>;
+
+export const updateAssetDocumentSchema = z
+  .object({ doc_type: z.enum(DOC_TYPES).optional(), doc_title: z.string().trim().min(3).max(150).optional() })
+  .refine((d) => d.doc_type !== undefined || d.doc_title !== undefined, 'Tidak ada data yang diubah');

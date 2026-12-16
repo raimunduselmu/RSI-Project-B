@@ -91,9 +91,12 @@ function statsFor(type: ReportType, sm: Summary | undefined) {
   if (type === 'PEMINJAMAN') {
     const ps = sub('per_status');
     const pi = sub('pemakaian_internal');
+    const pg = sub('pengembalian');
     return [
       { label: 'Total Pengajuan', value: g('total_pengajuan') },
       { label: 'Disetujui / Selesai', value: n(ps.DISETUJUI) + n(ps.DIAMBIL) + n(ps.SELESAI), tone: 'green' as const },
+      { label: 'Tepat Waktu', value: n(pg.tepat_waktu), tone: 'green' as const },
+      { label: 'Terlambat', value: n(pg.terlambat) + n(pg.terlambat_belum_kembali), sub: `${n(pg.terlambat_belum_kembali)} belum kembali`, tone: 'ember' as const },
       { label: 'Menunggu', value: n(ps.MENUNGGU), tone: 'amber' as const },
       { label: 'Ditolak / Batal', value: n(ps.DITOLAK) + n(ps.DIBATALKAN), tone: 'ember' as const },
       { label: 'Pemakaian Internal', value: n(pi.total), sub: `${n(pi.selesai)} selesai`, tone: 'brand' as const },
@@ -128,7 +131,7 @@ export default function InventoryReport() {
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
 
-  const { data: categories } = useFetch<Category[]>('/asset-categories');
+  const { data: categories } = useFetch<Category[]>('/asset-categories?all=1');
   const { data: periods } = useFetch<Period[]>('/periods');
 
   // Inventaris = posisi saat ini, jadi filter waktu hanya berlaku untuk jenis lain.
@@ -233,8 +236,7 @@ export default function InventoryReport() {
               { header: 'Kategori', cell: (r) => <span className="font-medium text-ink">{s(r.category_name)}</span> },
               { header: 'Jumlah', cell: (r) => n(r.total), align: 'right' },
               { header: 'Baik', cell: (r) => n(r.kondisi_baik), align: 'right' },
-              { header: 'Rusak Ringan', cell: (r) => n(r.kondisi_rusak_ringan), align: 'right' },
-              { header: 'Rusak Berat', cell: (r) => n(r.kondisi_rusak_berat), align: 'right' },
+              { header: 'Rusak', cell: (r) => n(r.kondisi_rusak), align: 'right' },
               { header: 'Hilang', cell: (r) => n(r.status_hilang), align: 'right' },
             ]}
           />

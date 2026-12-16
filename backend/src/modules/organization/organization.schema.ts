@@ -32,7 +32,7 @@ export const archivePeriodSchema = z.object({ confirm_name: z.string().trim().mi
 
 export const copyStructureSchema = z.object({ from_period_id: z.coerce.number().int().positive() });
 
-export const listDivisionQuery = z.object({ period_id: z.coerce.number().int().positive().optional() });
+export const listDivisionQuery = z.object({ period_id: z.coerce.number().int().positive().optional(), include_inactive: z.enum(['1']).optional() });
 
 export const createDivisionSchema = z.object({
   period_id: z.coerce.number().int().positive().optional(), // default: periode AKTIF
@@ -81,3 +81,7 @@ export type CreatePositionInput = z.infer<typeof createPositionSchema>;
 export type ListOfficerQuery = z.infer<typeof listOfficerQuery>;
 export type CreateOfficerInput = z.infer<typeof createOfficerSchema>;
 export type UpdateOfficerInput = z.infer<typeof updateOfficerSchema>;
+
+export const updatePositionSchema = z
+  .object({ position_name: z.string().trim().min(2).max(150).optional(), is_leader: z.boolean().optional() })
+  .refine((d) => Object.values(d).some((v) => v !== undefined), 'Tidak ada data yang diubah');

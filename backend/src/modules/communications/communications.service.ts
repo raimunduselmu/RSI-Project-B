@@ -28,7 +28,9 @@ import type {
   AnnouncementsQuery,
   CreateAnnouncementInput,
   CreateTemplateInput,
+  ManageAnnouncementsQuery,
   NotificationLogsQuery,
+  UpdateAnnouncementInput,
   UpdateTemplateInput,
 } from './communications.schema.js';
 
@@ -1213,4 +1215,55 @@ export async function updateMemberNotificationConsent(
     'ERR-AUTH-03',
     'Tidak memiliki hak untuk mengubah persetujuan notifikasi',
   );
+}
+
+// ============================================================
+// KELOLA PENGUMUMAN: daftar, edit, batalkan (soft delete — tidak ada hapus permanen)
+// ============================================================
+
+export async function listManagedAnnouncements(input: ManageAnnouncementsQuery) {
+  const where = input.status ? 'WHERE status = @status' : '';
+  const params = { status: input.status ?? null, offset: (input.page - 1) * input.per_page, limit: input.per_page };
+  const [count, rows] = await Promise.all([
+    query<{ total: number }>(`SELECT COUNT_BIG(*) AS total FROM dbo.announcements ${where}`, params),
+    query(
+      `SELECT announcement_id, title, message, channel, target_group, publish_at, published_at, status, created_at
+       FROM dbo.announcements ${where}
+       ORDER BY CASE WHEN status = N'TERJADWAL' THEN 0 ELSE 1 END, publish_at DESC, announcement_id DESC
+       OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY`,
+      params,
+    ),
+  ]);
+  return { rows, total: Number(count[0]?.total ?? 0) };
+}
+
+/** Hanya pengumuman TERJADWAL yang boleh diubah (yang sudah diproses/terbit tidak). */
+export async function updateAnnouncement(id: string, input: UpdateAnnouncementInput, user: AuthUser, ip?: string) {
+  const sets: string[] = [];
+  const params: Record<string, unknown> = { id };
+  if (input.title !== undefined) { sets.push('title = @title'); params.title = input.title; }
+  if (input.message !== undefined) { sets.push('message = @message'); params.message = input.message; }
+  if (input.channels !== undefined) { sets.push('channel = @channel'); params.channel = normalizeChannels(input.channels); }
+  if (input.target_group !== undefined) { sets.push('target_group = @tg'); params.tg = input.target_group; }
+  if (input.publish_at !== undefined) {
+    const at = parseWibDate(input.publish_at);
+    if (at.getTime() <= Date.now()) throw new AppError('ERR-VAL-04', 'Jadwal terbit harus di masa depan');
+    sets.push('publish_at = @at');
+    params.at = at;
+  }
+  const rows = await withTransaction(user, ip, (tx) =>
+    query<AnnouncementRow>(`UPDATE dbo.announcements SET ${sets.join(', ')} OUTPUT inserted.* WHERE announcement_id = @id AND status = N'TERJADWAL'`, params, tx),
+  );
+  if (!rows[0]) throw new AppError('ERR-DATA-03', 'Pengumuman tidak ditemukan atau sudah diproses sehingga tidak dapat diubah');
+  await writeAudit({ userId: user.id, username: user.username, action: 'ANNOUNCEMENT_UPDATED', resourceType: 'announcements', resourceId: id, detail: { fields: Object.keys(input) }, ip });
+  return rows[0];
+}
+
+export async function cancelAnnouncement(id: string, user: AuthUser, ip?: string) {
+  const rows = await withTransaction(user, ip, (tx) =>
+    query<AnnouncementRow>(`UPDATE dbo.announcements SET status = N'DIBATALKAN' OUTPUT inserted.* WHERE announcement_id = @id AND status = N'TERJADWAL'`, { id }, tx),
+  );
+  if (!rows[0]) throw new AppError('ERR-DATA-03', 'Pengumuman tidak ditemukan atau sudah diproses sehingga tidak dapat dibatalkan');
+  await writeAudit({ userId: user.id, username: user.username, action: 'ANNOUNCEMENT_CANCELLED', resourceType: 'announcements', resourceId: id, detail: {}, ip });
+  return rows[0];
 }
