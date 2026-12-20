@@ -4,6 +4,12 @@ Aplikasi web untuk mengelola sarana prasarana, peminjaman, keumatan dan organisa
 
 Situs publik: <https://icms-kmk.vercel.app>
 
+Anggota tim: 
+- Raimundus (Project leader, Backend, Deploy)
+- Gerald Nafis Lathufa (UI/UX Designer, QA)
+- Andra Rahmadika Putra (Full Stack)
+- Faiz Hikmal Athallah (Front End, FE-BE Integration)
+
 ## Fitur utama
 
 | Modul | Isi |
@@ -130,8 +136,6 @@ Frontend (`frontend/`) dan backend (`backend/`) di-deploy sebagai dua project Ve
 ## Aturan kerja tim
 
 Baca **CONTRIBUTING.md** sebelum membuat branch pertama.
-
-Anggota tim: Raimundus (project leader, backend, deploy), Gerald Nafis Lathufa, Andra Rahmadika Putra, dan Faiz Hikmal Athallah.
 
 | Peran | Folder utama |
 |---|---|
