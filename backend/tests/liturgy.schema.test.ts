@@ -1,4 +1,3 @@
-
 // ============================================================
 // TEST FSD-2.27
 // SRS: FR-025, FR-028
@@ -14,12 +13,28 @@ import {
   updateWorshipOrderSchema,
 } from '../src/modules/liturgy/liturgy.schema.js';
 
+// Tanggal dihitung dari hari ini supaya tes tidak kedaluwarsa
+// (skema menolak start_at di masa lalu).
+const HARI = 24 * 60 * 60 * 1000;
+
+function jam(tanggal: Date, h: number, m = 0): string {
+  const d = new Date(tanggal);
+  d.setUTCHours(h, m, 0, 0);
+  return d.toISOString();
+}
+
+function tanggalSaja(d: Date): string {
+  return d.toISOString().slice(0, 10);
+}
+
+const besok = new Date(Date.now() + HARI);
+
 const validSchedule = {
   title: 'Misa Minggu',
   worship_type: 'MISA',
   room_id: 1,
-  start_at: '2026-12-20T02:00:00.000Z',
-  end_at: '2026-12-20T03:30:00.000Z',
+  start_at: jam(besok, 2),
+  end_at: jam(besok, 3, 30),
   worship_order: 'Pembukaan, bacaan, homili, komuni.',
 };
 
@@ -59,19 +74,12 @@ describe('FSD-2.27 — List jadwal', () => {
 describe('FSD-2.27 — Create jadwal', () => {
   it('menerima jadwal valid', () => {
     expect(
-      createLiturgyScheduleSchema.safeParse(
-        validSchedule,
-      ).success,
+      createLiturgyScheduleSchema.safeParse(validSchedule).success,
     ).toBe(true);
   });
 
   it('menerima seluruh jenis ibadah', () => {
-    for (const type of [
-      'MISA',
-      'IBADAH',
-      'DOA',
-      'LAINNYA',
-    ]) {
+    for (const type of ['MISA', 'IBADAH', 'DOA', 'LAINNYA']) {
       expect(
         createLiturgyScheduleSchema.safeParse({
           ...validSchedule,
@@ -94,7 +102,7 @@ describe('FSD-2.27 — Create jadwal', () => {
     expect(
       createLiturgyScheduleSchema.safeParse({
         ...validSchedule,
-        end_at: '2026-12-20T01:00:00.000Z',
+        end_at: jam(besok, 1),
       }).success,
     ).toBe(false);
   });
@@ -112,7 +120,7 @@ describe('FSD-2.27 — Create jadwal', () => {
     expect(
       createLiturgyScheduleSchema.safeParse({
         ...validSchedule,
-        repeat_until: '2027-01-10',
+        repeat_until: tanggalSaja(new Date(besok.getTime() + 21 * HARI)),
       }).success,
     ).toBe(true);
   });
@@ -121,7 +129,7 @@ describe('FSD-2.27 — Create jadwal', () => {
     expect(
       createLiturgyScheduleSchema.safeParse({
         ...validSchedule,
-        repeat_until: '2026-12-01',
+        repeat_until: tanggalSaja(new Date(besok.getTime() - HARI)),
       }).success,
     ).toBe(false);
   });
@@ -145,9 +153,7 @@ describe('FSD-2.27 — Update jadwal', () => {
   });
 
   it('menolak body kosong', () => {
-    expect(
-      updateLiturgyScheduleSchema.safeParse({}).success,
-    ).toBe(false);
+    expect(updateLiturgyScheduleSchema.safeParse({}).success).toBe(false);
   });
 
   it('menolak status yang tidak dikenal', () => {
